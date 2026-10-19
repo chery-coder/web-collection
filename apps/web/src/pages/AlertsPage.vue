@@ -278,6 +278,7 @@ onMounted(() => { load(); loadChannels(); loadApplications() })
       <el-table-column label="通知" width="110" cell-class-name="no-ellipsis"><template #default="{ row }"><el-tag :type="row.notified ? 'success' : 'info'" size="small">{{ row.notified ? '已发送' : '未发送' }}</el-tag></template></el-table-column>
       <el-table-column label="操作" cell-class-name="action-cell" width="260" fixed="right">
         <template #default="{ row }">
+          <div class="row-actions">
           <el-button v-if="row.status === 'pending'" link type="primary" size="small" @click="acknowledge(row)">处理</el-button>
           <el-button v-if="row.status !== 'resolved' && row.status !== 'dismissed'" link type="success" size="small" @click="resolve(row)">解决</el-button>
           <el-button v-if="row.status === 'pending'" link type="info" size="small" @click="dismiss(row)">关闭</el-button>
@@ -293,6 +294,7 @@ onMounted(() => { load(); loadChannels(); loadApplications() })
             </template>
           </el-dropdown>
           <el-button link type="primary" size="small" @click="viewDetail(row)">查看</el-button>
+          </div>
         </template>
       </el-table-column>
     </el-table>
@@ -318,10 +320,12 @@ onMounted(() => { load(); loadChannels(); loadApplications() })
       <el-table-column label="状态" width="90"><template #default="{ row }"><el-tag :type="row.enabled ? 'success' : 'info'" size="small">{{ row.enabled ? '启用' : '停用' }}</el-tag></template></el-table-column>
       <el-table-column label="操作" cell-class-name="action-cell" width="240" fixed="right">
         <template #default="{ row }">
+          <div class="row-actions">
           <el-button link type="primary" size="small" @click="editChannel(row)">编辑</el-button>
           <el-button link size="small" @click="testChannel(row)" :loading="channelTestingId === row.id">测试</el-button>
           <el-button link :type="row.enabled ? 'warning' : 'success'" size="small" @click="toggleChannel(row)">{{ row.enabled ? '停用' : '启用' }}</el-button>
           <el-button link type="danger" size="small" @click="removeChannel(row)">删除</el-button>
+          </div>
         </template>
       </el-table-column>
     </el-table>
@@ -408,4 +412,9 @@ onMounted(() => { load(); loadChannels(); loadApplications() })
 :deep(.el-table .cell.no-ellipsis) { overflow: visible !important; text-overflow: clip !important; white-space: normal; }
 :deep(.el-table .cell.no-ellipsis .el-tag) { display: inline-flex; max-width: none !important; overflow: visible !important; }
 :deep(.el-table .cell.no-ellipsis .el-tag .el-tag__content) { display: block; overflow: visible !important; text-overflow: clip !important; white-space: nowrap; }
+/* 操作列按钮统一样式：flex gap 代替 el-button 相邻 margin，避免 el-dropdown 打断
+   .el-button + .el-button 选择器链导致间距忽大忽小 */
+.row-actions { display: inline-flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+:deep(.row-actions .el-button) { margin-left: 0; }
+:deep(.row-actions .el-dropdown) { display: inline-flex; }
 </style>
