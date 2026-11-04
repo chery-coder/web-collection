@@ -64,7 +64,7 @@ watch(refreshVersion, load, { immediate: true })
 
       <template v-else>
         <el-table :data="rows" size="small" border stripe :default-sort="{ prop: 'cohortDay', order: 'ascending' }">
-          <el-table-column prop="cohortDate" label="首访日期" width="130" cell-class-name="nowrap-cell" />
+          <el-table-column prop="cohortDate" label="首访日期" width="130" class-name="nowrap-cell" />
           <el-table-column prop="size" label="群规模" width="90" align="right">
             <template #default="{ row }">
               <!-- 样本量警告用原生 title（EP 2.14 红线：表格内禁用未统一定位的 el-tooltip） -->
@@ -72,7 +72,7 @@ watch(refreshVersion, load, { immediate: true })
               <span v-else>{{ row.size }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="窗口" width="100" align="center" cell-class-name="window-cell">
+          <el-table-column label="窗口" width="100" align="center" class-name="window-cell">
             <template #default="{ row }">
               <el-tag :type="row.complete ? 'success' : 'warning'" size="small" class="window-tag">
                 {{ row.complete ? '成熟' : '未成熟' }}
@@ -119,10 +119,10 @@ watch(refreshVersion, load, { immediate: true })
 .cell { padding: 2px 6px; border-radius: 4px; font-variant-numeric: tabular-nums; }
 .sample-warn { color: #e6a23c; cursor: help; border-bottom: 1px dashed #e6a23c; }
 /* 首访日期：禁止换行（.el-table .cell 默认 word-break: break-all 会把日期拆行） */
-:deep(.el-table .cell.nowrap-cell) { white-space: nowrap; word-break: keep-all; }
+:deep(.el-table td.nowrap-cell .cell) { white-space: nowrap; word-break: keep-all; }
 /* 窗口列：tag 不截断、不显示省略号 */
-:deep(.el-table .cell.window-cell) { overflow: visible; text-overflow: clip; white-space: nowrap; }
-:deep(.el-table .cell.window-cell .el-tag) { white-space: nowrap; max-width: none; overflow: visible; text-overflow: clip; }
+:deep(.el-table td.window-cell .cell) { overflow: visible; text-overflow: clip; white-space: nowrap; }
+:deep(.el-table td.window-cell .cell .el-tag) { white-space: nowrap; max-width: none; overflow: visible; text-overflow: clip; }
 .avg-panel { margin-top: 12px; }
 .avg-row { display: flex; flex-wrap: wrap; gap: 10px; }
 .avg-item {

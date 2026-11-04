@@ -652,7 +652,7 @@ onMounted(load)
                 <span>{{ formatRelativeTime(row.lastActiveAt || row.createdAt) }}</span>
               </template>
             </el-table-column>
-            <el-table-column v-if="canManageMembers" label="操作" cell-class-name="action-cell" width="90" fixed="right">
+            <el-table-column v-if="canManageMembers" label="操作" class-name="action-cell" width="90" fixed="right">
               <template #default="{ row }">
                 <el-button
                   v-if="row.role !== 'owner' && (row.userId || row.id) !== me?.user?.id"

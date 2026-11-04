@@ -291,14 +291,16 @@ button, input, textarea, select { font-family: inherit; }
 }
 /* 时间列：完整单行显示，绝对不出现省略号
    - 即便列宽偶发不足，也宁可溢出也不截断（overflow:visible），保证时间全部可见
-   - 注意：cell-class-name 把类加在 td 上，内层内容是 .cell，故选择器写作 td.time-cell .cell */
+   - 注意：类由 el-table-column 的 class-name 加在 td 上（cell-class-name 是 el-table
+     自身的属性、写在列上不生效，2026-11-04 前全站误用导致本组规则长期未命中），
+     内层内容是 .cell，故选择器写作 td.time-cell .cell */
 .el-table td.time-cell .cell {
   white-space: nowrap;
   overflow: visible;
   text-overflow: clip;
 }
 /* 通用单行列：日期、枚举短词（来源/触发类型等）等不允许折行的列
-   - 用法：el-table-column 加 cell-class-name="nowrap-cell"，与 td.time-cell 同机制 */
+   - 用法：el-table-column 加 class-name="nowrap-cell"，与 td.time-cell 同机制 */
 .el-table td.nowrap-cell .cell {
   white-space: nowrap;
   overflow: visible;

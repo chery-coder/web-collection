@@ -283,13 +283,13 @@ onMounted(() => {
           <el-table-column label="目标指标" width="110">
             <template #default="{ row }">{{ goalLabel(row) }}</template>
           </el-table-column>
-          <el-table-column label="开始时间" width="180" cell-class-name="time-cell">
+          <el-table-column label="开始时间" width="180" class-name="time-cell">
             <template #default="{ row }">
               <span v-if="row.startedAt">{{ new Date(Number(row.startedAt)).toLocaleString() }}</span>
               <span v-else class="muted">未开始</span>
             </template>
           </el-table-column>
-          <el-table-column label="操作" cell-class-name="action-cell" width="290" fixed="right">
+          <el-table-column label="操作" class-name="action-cell" width="290" fixed="right">
             <template #default="{ row }">
               <el-button text type="primary" @click="router.push(`/experiments/${row.id}`)">详情</el-button>
               <el-button v-if="row.status === 'draft' || row.status === 'paused'" text type="success"

@@ -239,15 +239,15 @@ onMounted(async () => {
           <template #header><div class="panel-head"><b>应用与采样</b><el-button type="primary" @click="editApp()">新增应用</el-button></div></template>
           <el-alert v-if="governanceError" class="table-error" type="error" :title="governanceError" show-icon :closable="false"><template #default><el-button link type="primary" @click="load">重试</el-button></template></el-alert>
           <el-table :data="applications" border v-loading="governanceLoading" empty-text="暂无应用数据">
-            <el-table-column label="App ID" min-width="150" cell-class-name="nowrap-cell"><template #default="{ row }"><OverflowTip :text="row.app_id" /></template></el-table-column>
-            <el-table-column label="应用名称" min-width="160" cell-class-name="nowrap-cell"><template #default="{ row }"><OverflowTip :text="row.name" /></template></el-table-column>
-            <el-table-column prop="platform" label="平台" width="140" cell-class-name="nowrap-cell" />
-            <el-table-column label="负责人" min-width="120" cell-class-name="nowrap-cell"><template #default="{ row }"><OverflowTip :text="row.owner" /></template></el-table-column>
+            <el-table-column label="App ID" min-width="150" class-name="nowrap-cell"><template #default="{ row }"><OverflowTip :text="row.app_id" /></template></el-table-column>
+            <el-table-column label="应用名称" min-width="160" class-name="nowrap-cell"><template #default="{ row }"><OverflowTip :text="row.name" /></template></el-table-column>
+            <el-table-column prop="platform" label="平台" width="140" class-name="nowrap-cell" />
+            <el-table-column label="负责人" min-width="120" class-name="nowrap-cell"><template #default="{ row }"><OverflowTip :text="row.owner" /></template></el-table-column>
             <el-table-column label="事件采样率" width="120"><template #default="{ row }">{{ formatRate(row.sample_rate ?? row.sampleRate) }}</template></el-table-column>
             <el-table-column label="回放采样率" width="120"><template #default="{ row }">{{ formatRate(row.replay_sample_rate ?? row.replaySampleRate) }}</template></el-table-column>
             <el-table-column label="版本数" width="90"><template #default="{ row }">{{ row.release_count ?? row.releaseCount ?? 0 }}</template></el-table-column>
-            <el-table-column label="状态" width="100" cell-class-name="no-ellipsis"><template #default="{ row }"><el-tag :type="row.enabled ? 'success' : 'info'">{{ row.enabled ? '启用' : '停用' }}</el-tag></template></el-table-column>
-            <el-table-column label="操作" cell-class-name="action-cell" width="330"><template #default="{ row }"><el-button link type="primary" @click="editApp(row)">编辑</el-button><el-button link type="primary" @click="openReleases(row)">版本</el-button><el-button link type="success" @click="openMcp(row)">MCP 接入</el-button><el-button link type="warning" @click="resetKey(row)">重置密钥</el-button><el-button link type="danger" @click="removeApp(row)">删除</el-button></template></el-table-column>
+            <el-table-column label="状态" width="100" class-name="no-ellipsis"><template #default="{ row }"><el-tag :type="row.enabled ? 'success' : 'info'">{{ row.enabled ? '启用' : '停用' }}</el-tag></template></el-table-column>
+            <el-table-column label="操作" class-name="action-cell" width="330"><template #default="{ row }"><el-button link type="primary" @click="editApp(row)">编辑</el-button><el-button link type="primary" @click="openReleases(row)">版本</el-button><el-button link type="success" @click="openMcp(row)">MCP 接入</el-button><el-button link type="warning" @click="resetKey(row)">重置密钥</el-button><el-button link type="danger" @click="removeApp(row)">删除</el-button></template></el-table-column>
           </el-table>
           <el-pagination class="pager" background layout="sizes, prev, pager, next, total" :current-page="appPager.page" :page-size="appPager.pageSize" :page-sizes="[10, 20, 50, 100]" :total="appPager.total" @current-change="value => { appPager.page = value; load() }" @size-change="value => { appPager.page = 1; appPager.pageSize = value; load() }" />
         </el-card>
@@ -316,8 +316,8 @@ onMounted(async () => {
             <span v-else>{{ formatReleaseStatus(row.status) }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="首次上报时间" width="200" cell-class-name="time-cell"><template #default="{ row }">{{ formatDate(row.created_at ?? row.createdAt) }}</template></el-table-column>
-        <el-table-column label="操作" cell-class-name="action-cell" width="80"><template #default="{ row }"><el-button link type="danger" @click="removeRelease(row)">删除</el-button></template></el-table-column>
+        <el-table-column label="首次上报时间" width="200" class-name="time-cell"><template #default="{ row }">{{ formatDate(row.created_at ?? row.createdAt) }}</template></el-table-column>
+        <el-table-column label="操作" class-name="action-cell" width="100"><template #default="{ row }"><el-button link type="danger" @click="removeRelease(row)">删除</el-button></template></el-table-column>
       </el-table>
       <el-pagination class="pager" background layout="sizes, prev, pager, next, total" :current-page="releasePager.page" :page-size="releasePager.pageSize" :page-sizes="[10, 20, 50, 100]" :total="releasePager.total" @current-change="value => { releasePager.page = value; loadReleasePage() }" @size-change="value => { releasePager.page = 1; releasePager.pageSize = value; loadReleasePage() }" />
     </el-dialog>
@@ -327,7 +327,7 @@ onMounted(async () => {
 <style scoped>
 .table-error { margin-bottom: 12px; }
 /* 状态列：完整显示，禁用全局 .el-table .cell .el-tag 的省略号裁剪 */
-:deep(.el-table .cell.no-ellipsis) { overflow: visible !important; text-overflow: clip !important; white-space: nowrap; }
-:deep(.el-table .cell.no-ellipsis .el-tag) { display: inline-flex; max-width: none !important; overflow: visible !important; }
-:deep(.el-table .cell.no-ellipsis .el-tag .el-tag__content) { display: block; overflow: visible !important; text-overflow: clip !important; white-space: nowrap; }
+:deep(.el-table td.no-ellipsis .cell) { overflow: visible !important; text-overflow: clip !important; white-space: nowrap; }
+:deep(.el-table td.no-ellipsis .cell .el-tag) { display: inline-flex; max-width: none !important; overflow: visible !important; }
+:deep(.el-table td.no-ellipsis .cell .el-tag .el-tag__content) { display: block; overflow: visible !important; text-overflow: clip !important; white-space: nowrap; }
 </style>

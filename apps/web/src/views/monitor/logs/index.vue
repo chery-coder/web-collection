@@ -122,7 +122,7 @@ watch(refreshVersion, load)
       <el-button :loading="loading" @click="load">刷新</el-button></el-space></div></template>
     <el-alert v-if="loadError" class="table-error" type="error" :title="loadError" show-icon :closable="false"><template #default><el-button link type="primary" @click="load">重试</el-button></template></el-alert>
     <el-table :data="rows" border v-loading="loading" empty-text="暂无日志数据">
-      <el-table-column label="时间" width="200" cell-class-name="time-cell"><template #default="{ row }">{{ formatDate(row.ts) }}</template></el-table-column>
+      <el-table-column label="时间" width="200" class-name="time-cell"><template #default="{ row }">{{ formatDate(row.ts) }}</template></el-table-column>
       <el-table-column prop="name" label="级别" width="90"><template #default="{ row }"><el-tag :type="levelTagType(row.name)" size="small">{{ levelLabel(row.name) }}</el-tag></template></el-table-column>
       <el-table-column label="内容" min-width="320"><template #default="{ row }"><OverflowTip :text="text(row.message)" /></template></el-table-column>
       <el-table-column label="应用" min-width="140"><template #default="{ row }"><OverflowTip :text="text(row.appId ?? row.app_id)" /></template></el-table-column>

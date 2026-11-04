@@ -259,9 +259,9 @@ onMounted(() => { load(); loadChannels(); loadApplications() })
 
     <el-alert v-if="alertsError" class="table-error" type="error" :title="alertsError" show-icon :closable="false"><template #default><el-button link type="primary" @click="load">重试</el-button></template></el-alert>
     <el-table :data="rows" border v-loading="alertsLoading" empty-text="暂无告警记录">
-      <el-table-column label="时间" width="200" cell-class-name="time-cell"><template #default="{ row }">{{ new Date(Number(row.created_at)).toLocaleString() }}</template></el-table-column>
+      <el-table-column label="时间" width="200" class-name="time-cell"><template #default="{ row }">{{ new Date(Number(row.created_at)).toLocaleString() }}</template></el-table-column>
       <el-table-column label="应用" width="140"><template #default="{ row }"><OverflowTip :text="row.appId ?? row.app_id" /></template></el-table-column>
-      <el-table-column label="指标" width="150" cell-class-name="no-ellipsis">
+      <el-table-column label="指标" width="150" class-name="no-ellipsis">
         <template #default="{ row }">
           <el-tag :type="metricTagType(row.metric)" size="small">{{ metricLabel(row.metric) }}</el-tag>
         </template>
@@ -274,9 +274,9 @@ onMounted(() => { load(); loadChannels(); loadApplications() })
       </el-table-column>
       <el-table-column label="当前值" width="100"><template #default="{ row }">{{ row.value != null ? Number(row.value).toFixed(2) : '-' }}</template></el-table-column>
       <el-table-column prop="threshold" label="阈值" width="100"><template #default="{ row }">{{ row.threshold != null ? Number(row.threshold).toFixed(2) : '-' }}</template></el-table-column>
-      <el-table-column label="状态" width="110" cell-class-name="no-ellipsis"><template #default="{ row }"><el-tag :type="statusType(row.status)" size="small">{{ statusLabel(row.status) }}</el-tag><el-tag v-if="isSnoozed(row)" type="warning" size="small" style="margin-left: 4px" :title="snoozeLabel(row)">静默中</el-tag></template></el-table-column>
-      <el-table-column label="通知" width="110" cell-class-name="no-ellipsis"><template #default="{ row }"><el-tag :type="row.notified ? 'success' : 'info'" size="small">{{ row.notified ? '已发送' : '未发送' }}</el-tag></template></el-table-column>
-      <el-table-column label="操作" cell-class-name="action-cell" width="260" fixed="right">
+      <el-table-column label="状态" width="110" class-name="no-ellipsis"><template #default="{ row }"><el-tag :type="statusType(row.status)" size="small">{{ statusLabel(row.status) }}</el-tag><el-tag v-if="isSnoozed(row)" type="warning" size="small" style="margin-left: 4px" :title="snoozeLabel(row)">静默中</el-tag></template></el-table-column>
+      <el-table-column label="通知" width="110" class-name="no-ellipsis"><template #default="{ row }"><el-tag :type="row.notified ? 'success' : 'info'" size="small">{{ row.notified ? '已发送' : '未发送' }}</el-tag></template></el-table-column>
+      <el-table-column label="操作" class-name="action-cell" width="260" fixed="right">
         <template #default="{ row }">
           <div class="row-actions">
           <el-button v-if="row.status === 'pending'" link type="primary" size="small" @click="acknowledge(row)">处理</el-button>
@@ -317,7 +317,7 @@ onMounted(() => { load(); loadChannels(); loadApplications() })
       <el-table-column label="级别" width="180"><template #default="{ row }"><OverflowTip :text="channelFilters(row.levels)" /></template></el-table-column>
       <el-table-column label="指标" width="220"><template #default="{ row }"><OverflowTip :text="channelFilters(row.metrics)" /></template></el-table-column>
       <el-table-column label="状态" width="90"><template #default="{ row }"><el-tag :type="row.enabled ? 'success' : 'info'" size="small">{{ row.enabled ? '启用' : '停用' }}</el-tag></template></el-table-column>
-      <el-table-column label="操作" cell-class-name="action-cell" width="240" fixed="right">
+      <el-table-column label="操作" class-name="action-cell" width="240" fixed="right">
         <template #default="{ row }">
           <div class="row-actions">
           <el-button link type="primary" size="small" @click="editChannel(row)">编辑</el-button>
@@ -408,9 +408,9 @@ onMounted(() => { load(); loadChannels(); loadApplications() })
 <style scoped>
 .filter-bar { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; align-items: center; }
 .table-error { margin-bottom: 12px; }
-:deep(.el-table .cell.no-ellipsis) { overflow: visible !important; text-overflow: clip !important; white-space: normal; }
-:deep(.el-table .cell.no-ellipsis .el-tag) { display: inline-flex; max-width: none !important; overflow: visible !important; }
-:deep(.el-table .cell.no-ellipsis .el-tag .el-tag__content) { display: block; overflow: visible !important; text-overflow: clip !important; white-space: nowrap; }
+:deep(.el-table td.no-ellipsis .cell) { overflow: visible !important; text-overflow: clip !important; white-space: normal; }
+:deep(.el-table td.no-ellipsis .cell .el-tag) { display: inline-flex; max-width: none !important; overflow: visible !important; }
+:deep(.el-table td.no-ellipsis .cell .el-tag .el-tag__content) { display: block; overflow: visible !important; text-overflow: clip !important; white-space: nowrap; }
 /* 操作列按钮统一样式：flex gap 代替 el-button 相邻 margin，避免 el-dropdown 打断
    .el-button + .el-button 选择器链导致间距忽大忽小 */
 .row-actions { display: inline-flex; align-items: center; gap: 12px; flex-wrap: wrap; }

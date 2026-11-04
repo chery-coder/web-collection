@@ -265,7 +265,7 @@ watch(refreshVersion, () => { load() }, { immediate: true })
 
 <style scoped>
 .table-error { margin-bottom: 12px; }
-:deep(.el-table .cell.no-ellipsis) { overflow: visible; text-overflow: clip; white-space: normal; }
+:deep(.el-table td.no-ellipsis .cell) { overflow: visible; text-overflow: clip; white-space: normal; }
 .path-cell { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; max-width: 100%; }
 .path-crumb { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--el-text-color-primary); }
 .path-crumb-arrow { flex: none; color: var(--el-text-color-placeholder); font-size: 12px; }

@@ -233,7 +233,7 @@ watch(refreshVersion, () => load(), { immediate: true })
           </div>
         </template>
       </el-table-column>
-      <el-table-column label="操作" cell-class-name="action-cell" width="100" fixed="right">
+      <el-table-column label="操作" class-name="action-cell" width="100" fixed="right">
         <template #default="{ row }">
           <el-button link type="primary" @click="openDetail(row)">下钻</el-button>
         </template>
@@ -269,7 +269,7 @@ watch(refreshVersion, () => load(), { immediate: true })
       <template v-else>
         <MiniLineChart :series="seriesChart" :axis-names="{ left: '耗时(ms)', right: '错误率(%)' }" height="260px" />
         <el-table :data="series" size="small" border class="series-table">
-          <el-table-column label="时间" min-width="170" cell-class-name="time-cell">
+          <el-table-column label="时间" min-width="170" class-name="time-cell">
             <template #default="{ row }">{{ new Date(row.bucket).toLocaleString() }}</template>
           </el-table-column>
           <el-table-column prop="count" label="调用量" width="90" align="right" />
