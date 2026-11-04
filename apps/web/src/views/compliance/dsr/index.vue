@@ -246,12 +246,12 @@ onMounted(load)
           <el-table-column label="审批人" width="110">
             <template #default="{ row }"><OverflowTip :text="row.approvedBy || '-'" /></template>
           </el-table-column>
-          <el-table-column label="发起时间" width="185" cell-class-name="time-cell">
+          <el-table-column label="发起时间" width="185" class-name="time-cell">
             <template #default="{ row }">
               <span style="white-space: nowrap" :class="{ 'overdue-text': isOverdue(row) }">{{ formatTime(row.createdAt) }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="操作" cell-class-name="action-cell" width="200" fixed="right">
+          <el-table-column label="操作" class-name="action-cell" width="200" fixed="right">
             <template #default="{ row }">
               <el-button text type="primary" @click="router.push(`/dsr/${row.id}`)">详情</el-button>
               <el-button v-if="canSubmit(row)" text type="warning" @click="submitRequest(row)">提交审批</el-button>

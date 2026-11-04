@@ -66,10 +66,10 @@ function statusType(status) {
     </template>
     <el-table :data="rows" size="small" empty-text="暂无数据" :row-class-name="() => (props.clickable ? 'clickable-row' : '')" @row-click="row => props.clickable && $emit('row-click', row)">
       <template v-if="stream">
-        <el-table-column label="时间" :width="behaviorTable ? 180 : 200" cell-class-name="time-cell">
+        <el-table-column label="时间" :width="behaviorTable ? 180 : 200" class-name="time-cell">
           <template #default="{ row }">{{ new Date(row.ts).toLocaleString() }}</template>
         </el-table-column>
-        <el-table-column label="类型" width="160" min-width="160" cell-class-name="no-ellipsis">
+        <el-table-column label="类型" width="160" min-width="160" class-name="no-ellipsis">
           <template #default="{ row }">
             <el-tag v-if="behaviorTable" size="small" effect="plain">{{ typeLabel(row) }}</el-tag>
             <template v-else>{{ typeLabel(row) }}</template>

@@ -167,12 +167,12 @@ onMounted(() => { void load() })
       <el-table-column label="会话 ID" min-width="200"><template #default="{ row }"><OverflowTip :text="text(row.session_id)" /></template></el-table-column>
       <el-table-column label="用户 ID" width="180"><template #default="{ row }"><OverflowTip :text="text(row.user_id)" /></template></el-table-column>
       <el-table-column label="用户名称" width="120"><template #default="{ row }">{{ text(row.user_name) }}</template></el-table-column>
-      <el-table-column label="开始时间" width="200" cell-class-name="time-cell"><template #default="{ row }">{{ formatDate(row.started_at) }}</template></el-table-column>
-      <el-table-column label="结束时间" width="200" cell-class-name="time-cell"><template #default="{ row }">{{ formatDate(row.ended_at) }}</template></el-table-column>
+      <el-table-column label="开始时间" width="200" class-name="time-cell"><template #default="{ row }">{{ formatDate(row.started_at) }}</template></el-table-column>
+      <el-table-column label="结束时间" width="200" class-name="time-cell"><template #default="{ row }">{{ formatDate(row.ended_at) }}</template></el-table-column>
       <el-table-column label="持续时长" width="110"><template #default="{ row }">{{ formatDuration(row.duration) }}</template></el-table-column>
       <el-table-column label="事件数" width="90" align="center"><template #default="{ row }">{{ row.event_count }}</template></el-table-column>
       <el-table-column label="错误数" width="90" align="center"><template #default="{ row }"><el-tag v-if="row.error_count" type="danger" size="small">{{ row.error_count }}</el-tag><span v-else>-</span></template></el-table-column>
-      <el-table-column label="访问页面" min-width="240" cell-class-name="no-ellipsis">
+      <el-table-column label="访问页面" min-width="240" class-name="no-ellipsis">
         <template #default="{ row }">
           <span v-if="row.paths.length" class="path-cell">
             <template v-for="(p, i) in (pathExpanded(row) ? row.paths : visiblePaths(row))" :key="i">
@@ -201,7 +201,7 @@ onMounted(() => { void load() })
 
 <style scoped>
 .table-error { margin-bottom: 12px; }
-:deep(.el-table .cell.no-ellipsis) { overflow: visible; text-overflow: clip; white-space: normal; }
+:deep(.el-table td.no-ellipsis .cell) { overflow: visible; text-overflow: clip; white-space: normal; }
 
 .path-cell { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; max-width: 100%; }
 .path-crumb { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--el-text-color-primary); }

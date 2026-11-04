@@ -298,10 +298,10 @@ onMounted(loadFunnels)
         <el-table-column label="步骤数" width="90" align="center"><template #default="{ row }">{{ (row.steps || []).length }}</template></el-table-column>
         <el-table-column label="转化窗口" width="110" align="center"><template #default="{ row }">{{ formatWindow(row.window_ms) }}</template></el-table-column>
         <el-table-column label="创建人" width="120"><template #default="{ row }">{{ row.created_by || '—' }}</template></el-table-column>
-        <el-table-column label="更新时间" width="200" cell-class-name="time-cell">
+        <el-table-column label="更新时间" width="200" class-name="time-cell">
           <template #default="{ row }">{{ row.updated_at ? new Date(Number(row.updated_at)).toLocaleString() : '-' }}</template>
         </el-table-column>
-        <el-table-column label="操作" cell-class-name="action-cell" width="210">
+        <el-table-column label="操作" class-name="action-cell" width="210">
           <template #default="{ row }">
             <el-button link type="primary" @click="openReport(row)">查看报告</el-button>
             <el-button link type="primary" @click="openEditor(row)">编辑</el-button>
@@ -417,7 +417,7 @@ onMounted(loadFunnels)
             <el-table-column label="会话" min-width="150">
               <template #default="{ row }"><OverflowTip :text="row.sessionId" /></template>
             </el-table-column>
-            <el-table-column label="操作" cell-class-name="action-cell" width="220">
+            <el-table-column label="操作" class-name="action-cell" width="220">
               <template #default="{ row }">
                 <el-button link type="primary" size="small" @click="jumpJourney(row.sessionId)">用户链路</el-button>
                 <el-button v-if="row.replaySessionId" link type="primary" size="small" @click="replay(row.replaySessionId)">回放</el-button>
