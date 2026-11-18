@@ -20,15 +20,4 @@ stages:
         displayName: 'Node.js 构建与部署到 Cloudflare'
         nodeVersion: 20
         commands:
-          - node -v
-          - npm -v
-          - npm config set registry https://registry.npmmirror.com
-          - npm install -g pnpm@11.7.0 wrangler
-          - pnpm config set registry https://registry.npmmirror.com
-          - pnpm install --frozen-lockfile || pnpm install
-          - pnpm build:cloudflare
-          - echo "y" | npx wrangler d1 migrations apply web-collection --remote
-          - npx wrangler deploy
-        env:
-          CLOUDFLARE_API_TOKEN: ((CLOUDFLARE_API_TOKEN))
-          CLOUDFLARE_ACCOUNT_ID: ((CLOUDFLARE_ACCOUNT_ID))
+          - bash scripts/deploy-ci.sh
