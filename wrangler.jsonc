@@ -18,7 +18,7 @@
     {
       "binding": "DB",
       "database_name": "web-collection",
-      "database_id": "eddcfc58-339c-480b-98c1-2d0d264450ec",
+      "database_id": "b22087ed-bcd3-44e6-a198-31ff5ac2328b",
       "migrations_dir": "cloudflare/migrations"
     }
   ],
