@@ -1,25 +1,30 @@
-version: "1.0"
+version: '1.0'
 name: 流水线-202611181722
-displayName: 流水线-202611181722
+displayName: '部署到 Cloudflare'
+
 triggers:
   trigger: auto
   push:
     branches:
       prefix:
         - ''
+
 stages:
-  - name: stage-deploy
-    displayName: 构建与部署
-    strategy:
-      retry: 0
+  - stage: build
+    displayName: '构建与部署'
+    strategy: fast
+    trigger: auto
     steps:
       - step: build@nodejs
-        name: build_and_deploy
-        displayName: 构建并部署到 Cloudflare
-        nodeVersion: 22
+        name: build_nodejs_task
+        displayName: 'Node.js 构建与部署到 Cloudflare'
+        nodeVersion: 20
         commands:
           - node -v
+          - npm -v
+          - npm config set registry https://registry.npmmirror.com
           - npm install -g pnpm@11.7.0 wrangler
+          - pnpm config set registry https://registry.npmmirror.com
           - pnpm install --frozen-lockfile || pnpm install
           - pnpm build:cloudflare
           - echo "y" | npx wrangler d1 migrations apply web-collection --remote
