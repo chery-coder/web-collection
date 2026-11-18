@@ -1,0 +1,23 @@
+version: '1.0'
+name: deploy-cloudflare
+displayName: 自动部署到 Cloudflare
+triggers:
+  trigger: auto
+  push:
+    branches:
+      - main
+stages:
+  - name: build-and-deploy
+    displayName: 构建并部署
+    step: build@nodejs
+    with:
+      nodeVersion: 22
+      commands:
+        - npm install -g pnpm@11.7.0 wrangler
+        - pnpm install --frozen-lockfile || pnpm install
+        - pnpm build:cloudflare
+        - npx wrangler d1 migrations apply web-collection --remote
+        - npx wrangler deploy
+      env:
+        CLOUDFLARE_API_TOKEN: ((CLOUDFLARE_API_TOKEN))
+        CLOUDFLARE_ACCOUNT_ID: ((CLOUDFLARE_ACCOUNT_ID))
