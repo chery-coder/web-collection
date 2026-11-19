@@ -1,6 +1,6 @@
-<div align="center">
+﻿<div align="center">
 
-🌐 **[English](https://github.com/programmerguohuajing/web-collection/blob/main/packages/sdk-electron/README.md) · [中文文档](https://github.com/programmerguohuajing/web-collection/blob/main/packages/sdk-electron/README.zh-CN.md)**
+🌐 **[English](https://github.com/CheryMark/web-collection/blob/main/packages/sdk-electron/README.md) · [中文文档](https://github.com/CheryMark/web-collection/blob/main/packages/sdk-electron/README.zh-CN.md)**
 
 # 📦 @web-collection/sdk-electron
 
@@ -9,8 +9,8 @@
 <p align="center">
   <a href="https://www.npmjs.com/package/@web-collection/sdk-electron"><img src="https://img.shields.io/npm/v/@web-collection/sdk-electron" alt="npm version" /></a>
   <a href="https://www.npmjs.com/package/@web-collection/sdk-electron"><img src="https://img.shields.io/npm/dt/%40web-collection%2Fsdk-electron?label=downloads" alt="npm downloads" /></a>
-  <a href="https://github.com/programmerguohuajing/web-collection/blob/main/LICENSE"><img src="https://img.shields.io/npm/l/%40web-collection%2Fsdk-electron" alt="License" /></a>
-  <a href="https://github.com/programmerguohuajing/web-collection/blob/main/packages/sdk-electron/index.d.ts"><img src="https://img.shields.io/badge/types-included-blue" alt="TypeScript" /></a>
+  <a href="https://github.com/CheryMark/web-collection/blob/main/LICENSE"><img src="https://img.shields.io/npm/l/%40web-collection%2Fsdk-electron" alt="License" /></a>
+  <a href="https://github.com/CheryMark/web-collection/blob/main/packages/sdk-electron/index.d.ts"><img src="https://img.shields.io/badge/types-included-blue" alt="TypeScript" /></a>
 </p>
 
 </div>
@@ -105,3 +105,4 @@ Bridge mode notes: `invoke`/`handle` is used when available (ack → the kernel 
 pnpm --filter @web-collection/sdk-electron build   # es + cjs (main) + es + cjs (preload)
 pnpm --filter @web-collection/sdk-electron test    # node --test test/*.test.js
 ```
+

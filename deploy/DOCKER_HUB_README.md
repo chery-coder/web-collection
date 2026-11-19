@@ -1,4 +1,4 @@
-# 🛰️ Web Collection — All-in-One Frontend Monitoring & MCP Platform
+﻿# 🛰️ Web Collection — All-in-One Frontend Monitoring & MCP Platform
 
 <div align="center">
 
@@ -75,8 +75,8 @@ docker compose up -d
 kubectl apply -k deploy/k8s
 ```
 
-- Kubernetes Deployment Guide: [deploy/k8s/README.md](https://github.com/programmerguohuajing/web-collection/tree/main/deploy/k8s)
-- GitHub Repository: [programmerguohuajing/web-collection](https://github.com/programmerguohuajing/web-collection)
+- Kubernetes Deployment Guide: [deploy/k8s/README.md](https://github.com/CheryMark/web-collection/tree/main/deploy/k8s)
+- GitHub Repository: [CheryMark/web-collection](https://github.com/CheryMark/web-collection)
 
 ---
 
@@ -149,5 +149,6 @@ docker compose up -d
 kubectl apply -k deploy/k8s
 ```
 
-* 详细 Kubernetes 部署清单与指南：[deploy/k8s/README.md](https://github.com/programmerguohuajing/web-collection/tree/main/deploy/k8s)
-* 项目 GitHub 源码仓库：[programmerguohuajing/web-collection](https://github.com/programmerguohuajing/web-collection)
+* 详细 Kubernetes 部署清单与指南：[deploy/k8s/README.md](https://github.com/CheryMark/web-collection/tree/main/deploy/k8s)
+* 项目 GitHub 源码仓库：[CheryMark/web-collection](https://github.com/CheryMark/web-collection)
+

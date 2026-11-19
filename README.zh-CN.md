@@ -1,4 +1,4 @@
-<div align="center">
+﻿<div align="center">
 
 🌐 **[中文文档](./README.zh-CN.md) · [English](./README.md)**
 
@@ -7,7 +7,7 @@
 > 前端监控、会话回放、产品分析——一个 SDK，一个控制台。**并且是 AI 原生的**：自带 MCP 服务，Claude/Cursor 可直接查 telemetry。
 
 <p align="center">
-  <a href="https://github.com/programmerguohuajing/web-collection"><img src="https://img.shields.io/github/stars/programmerguohuajing/web-collection" alt="GitHub stars" /></a>
+  <a href="https://github.com/CheryMark/web-collection"><img src="https://img.shields.io/github/stars/CheryMark/web-collection" alt="GitHub stars" /></a>
   <a href="https://www.npmjs.com/package/@web-collection/sdk"><img src="https://img.shields.io/npm/dm/@web-collection/sdk" alt="npm downloads" /></a>
   <a href="https://www.npmjs.com/package/@web-collection/sdk"><img src="https://img.shields.io/npm/v/@web-collection/sdk" alt="npm version" /></a>
   <a href="https://web-collection.jingguohua.cc.cd/overview"><img src="https://img.shields.io/website?down_color=red&down_message=offline&up_color=brightgreen&up_message=online&url=https%3A%2F%2Fweb-collection.jingguohua.cc.cd&label=demo" alt="Demo Status" /></a>
@@ -405,3 +405,4 @@ kubectl logs -l app.kubernetes.io/name=web-collection --tail=100 -f
 ```
 
 生产环境不要把真实密钥提交到 `deploy/k8s/secret.yaml`，应使用集群 Secret 管理方案。详细说明见 `deploy/k8s/README.md` 与 `deploy/self-hosted/README.md`。
+

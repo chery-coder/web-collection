@@ -1,6 +1,6 @@
-<div align="center">
+﻿<div align="center">
 
-🌐 **[中文文档](https://github.com/programmerguohuajing/web-collection/blob/main/packages/sdk-react-native/README.zh-CN.md) · [English](https://github.com/programmerguohuajing/web-collection/blob/main/packages/sdk-react-native/README.md)**
+🌐 **[中文文档](https://github.com/CheryMark/web-collection/blob/main/packages/sdk-react-native/README.zh-CN.md) · [English](https://github.com/CheryMark/web-collection/blob/main/packages/sdk-react-native/README.md)**
 
 # 📦 @web-collection/sdk-react-native
 
@@ -9,8 +9,8 @@
 <p align="center">
   <a href="https://www.npmjs.com/package/@web-collection/sdk-react-native"><img src="https://img.shields.io/npm/v/@web-collection/sdk-react-native" alt="npm version" /></a>
   <a href="https://www.npmjs.com/package/@web-collection/sdk-react-native"><img src="https://img.shields.io/npm/dt/%40web-collection%2Fsdk-react-native?label=downloads" alt="npm downloads" /></a>
-  <a href="https://github.com/programmerguohuajing/web-collection/blob/main/LICENSE"><img src="https://img.shields.io/npm/l/%40web-collection%2Fsdk-react-native" alt="License" /></a>
-  <a href="https://github.com/programmerguohuajing/web-collection/blob/main/packages/sdk-react-native/index.d.ts"><img src="https://img.shields.io/badge/types-included-blue" alt="TypeScript" /></a>
+  <a href="https://github.com/CheryMark/web-collection/blob/main/LICENSE"><img src="https://img.shields.io/npm/l/%40web-collection%2Fsdk-react-native" alt="License" /></a>
+  <a href="https://github.com/CheryMark/web-collection/blob/main/packages/sdk-react-native/index.d.ts"><img src="https://img.shields.io/badge/types-included-blue" alt="TypeScript" /></a>
 </p>
 
 </div>
@@ -131,3 +131,4 @@ pnpm --filter @web-collection/sdk-react-native test   # node --test，无需模�
 ```
 
 Flutter 集成契约见 `docs/mobile/flutter-bridge-contract.md`（零 Dart 代码，部分条目标记 DEFERRED）。
+

@@ -1,16 +1,16 @@
-{
+﻿{
   "name": "@web-collection/sdk",
   "version": "0.8.3",
   "type": "module",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/programmerguohuajing/web-collection.git",
+    "url": "git+https://github.com/CheryMark/web-collection.git",
     "directory": "packages/sdk"
   },
-  "homepage": "https://github.com/programmerguohuajing/web-collection/tree/main/packages/sdk#readme",
+  "homepage": "https://github.com/CheryMark/web-collection/tree/main/packages/sdk#readme",
   "bugs": {
-    "url": "https://github.com/programmerguohuajing/web-collection/issues"
+    "url": "https://github.com/CheryMark/web-collection/issues"
   },
   "files": [
     "dist",
@@ -84,3 +84,4 @@
     "vite": "^6.3.5"
   }
 }
+

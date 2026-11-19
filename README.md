@@ -1,4 +1,4 @@
-<div align="center">
+﻿<div align="center">
 
 🌐 **[English](./README.md) · [中文文档](./README.zh-CN.md)**
 
@@ -7,7 +7,7 @@
 > Frontend monitoring, session replay & product analytics — one SDK, one console. **AI-native**: built-in MCP server, Claude/Cursor can directly query telemetry.
 
 <p align="center">
-  <a href="https://github.com/programmerguohuajing/web-collection"><img src="https://img.shields.io/github/stars/programmerguohuajing/web-collection" alt="GitHub stars" /></a>
+  <a href="https://github.com/CheryMark/web-collection"><img src="https://img.shields.io/github/stars/CheryMark/web-collection" alt="GitHub stars" /></a>
   <a href="https://www.npmjs.com/package/@web-collection/sdk"><img src="https://img.shields.io/npm/dm/@web-collection/sdk" alt="npm downloads" /></a>
   <a href="https://www.npmjs.com/package/@web-collection/sdk"><img src="https://img.shields.io/npm/v/@web-collection/sdk" alt="npm version" /></a>
   <a href="https://web-collection.jingguohua.cc.cd/overview"><img src="https://img.shields.io/website?down_color=red&down_message=offline&up_color=brightgreen&up_message=online&url=https%3A%2F%2Fweb-collection.jingguohua.cc.cd&label=demo" alt="Demo Status" /></a>
@@ -371,3 +371,4 @@ kubectl logs -l app.kubernetes.io/name=web-collection --tail=100 -f
 ```
 
 Do not commit real production credentials to `deploy/k8s/secret.yaml`; use your cluster's secret-management mechanism. See `deploy/k8s/README.md` and `deploy/self-hosted/README.md` for maintained deployment templates.
+
