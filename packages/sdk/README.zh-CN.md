@@ -1,6 +1,6 @@
-<div align="center">
+﻿<div align="center">
 
-🌐 **[中文文档](https://github.com/programmerguohuajing/web-collection/blob/main/packages/sdk/README.zh-CN.md) · [English](https://github.com/programmerguohuajing/web-collection/blob/main/packages/sdk/README.md)**
+🌐 **[中文文档](https://github.com/CheryMark/web-collection/blob/main/packages/sdk/README.zh-CN.md) · [English](https://github.com/CheryMark/web-collection/blob/main/packages/sdk/README.md)**
 
 # 📦 Web Collection SDK 指标说明
 
@@ -9,13 +9,13 @@
 <p align="center">
   <a href="https://www.npmjs.com/package/@web-collection/sdk"><img src="https://img.shields.io/npm/v/@web-collection/sdk" alt="npm version" /></a>
   <a href="https://www.npmjs.com/package/@web-collection/sdk"><img src="https://img.shields.io/npm/dt/%40web-collection%2Fsdk?label=downloads" alt="npm downloads" /></a>
-  <a href="https://github.com/programmerguohuajing/web-collection/blob/main/packages/sdk/LICENSE"><img src="https://img.shields.io/npm/l/%40web-collection%2Fsdk" alt="License" /></a>
-  <a href="https://github.com/programmerguohuajing/web-collection/blob/main/packages/sdk/index.d.ts"><img src="https://img.shields.io/badge/types-included-blue" alt="TypeScript" /></a>
+  <a href="https://github.com/CheryMark/web-collection/blob/main/packages/sdk/LICENSE"><img src="https://img.shields.io/npm/l/%40web-collection%2Fsdk" alt="License" /></a>
+  <a href="https://github.com/CheryMark/web-collection/blob/main/packages/sdk/index.d.ts"><img src="https://img.shields.io/badge/types-included-blue" alt="TypeScript" /></a>
 </p>
 
 </div>
 
-**Web Collection SDK** 是为 [Web Collection](https://github.com/programmerguohuajing/web-collection) 控制台提供数据的浏览器端采集器，以轻量、框架无关的内核采集错误、性能、会话回放、分布式链路与行为数据。
+**Web Collection SDK** 是为 [Web Collection](https://github.com/CheryMark/web-collection) 控制台提供数据的浏览器端采集器，以轻量、框架无关的内核采集错误、性能、会话回放、分布式链路与行为数据。
 
 ## 📑 目录
 
@@ -948,8 +948,9 @@ global.fetch = eys.wrapFetch(global.fetch)
 
 ### Electron
 
-桌面端应用使用独立包 [`@web-collection/sdk-electron`](https://www.npmjs.com/package/@web-collection/sdk-electron)（同样在 0.5.0 首次发布，版本号 `0.1.0`）。它负责**主进程**埋点（应用启动 / 前后台 / 崩溃处理）+ 可选的**渲染进程 IPC 桥**，并且**绝不 import `electron`**——全部依赖注入。5 行主进程接入示例见其 [README](https://github.com/programmerguohuajing/web-collection/blob/main/packages/sdk-electron/README.md)。
+桌面端应用使用独立包 [`@web-collection/sdk-electron`](https://www.npmjs.com/package/@web-collection/sdk-electron)（同样在 0.5.0 首次发布，版本号 `0.1.0`）。它负责**主进程**埋点（应用启动 / 前后台 / 崩溃处理）+ 可选的**渲染进程 IPC 桥**，并且**绝不 import `electron`**——全部依赖注入。5 行主进程接入示例见其 [README](https://github.com/CheryMark/web-collection/blob/main/packages/sdk-electron/README.md)。
 
 跨端客户端统一支持 `track`、`behavior`、`metric`、`error`、`pageView`、`pageLeave`、`setUser`、批量队列、失败重试和持久化。小程序与原生 App 没有浏览器 DOM，因此不提供 rrweb 录屏；页面轨迹、点击和业务操作应通过生命周期及 `track` 上报。
 
 平台端同样支持 `setConsent`、`setEnabled`、`setContext`、`addBreadcrumb` 和 `startTransaction`。使用 `instrumentApp` 会记录应用启动、前后台切换，并保留原有生命周期回调。
+

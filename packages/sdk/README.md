@@ -1,6 +1,6 @@
-<div align="center">
+﻿<div align="center">
 
-🌐 **[English](https://github.com/programmerguohuajing/web-collection/blob/main/packages/sdk/README.md) · [中文文档](https://github.com/programmerguohuajing/web-collection/blob/main/packages/sdk/README.zh-CN.md)**
+🌐 **[English](https://github.com/CheryMark/web-collection/blob/main/packages/sdk/README.md) · [中文文档](https://github.com/CheryMark/web-collection/blob/main/packages/sdk/README.zh-CN.md)**
 
 # 📦 Web Collection SDK
 
@@ -9,13 +9,13 @@
 <p align="center">
   <a href="https://www.npmjs.com/package/@web-collection/sdk"><img src="https://img.shields.io/npm/v/@web-collection/sdk" alt="npm version" /></a>
   <a href="https://www.npmjs.com/package/@web-collection/sdk"><img src="https://img.shields.io/npm/dt/%40web-collection%2Fsdk?label=downloads" alt="npm downloads" /></a>
-  <a href="https://github.com/programmerguohuajing/web-collection/blob/main/packages/sdk/LICENSE"><img src="https://img.shields.io/npm/l/%40web-collection%2Fsdk" alt="License" /></a>
-  <a href="https://github.com/programmerguohuajing/web-collection/blob/main/packages/sdk/index.d.ts"><img src="https://img.shields.io/badge/types-included-blue" alt="TypeScript" /></a>
+  <a href="https://github.com/CheryMark/web-collection/blob/main/packages/sdk/LICENSE"><img src="https://img.shields.io/npm/l/%40web-collection%2Fsdk" alt="License" /></a>
+  <a href="https://github.com/CheryMark/web-collection/blob/main/packages/sdk/index.d.ts"><img src="https://img.shields.io/badge/types-included-blue" alt="TypeScript" /></a>
 </p>
 
 </div>
 
-**Web Collection SDK** is the browser-side collector that powers the [Web Collection](https://github.com/programmerguohuajing/web-collection) console. It captures errors, performance, session replay, distributed tracing and behavior with a tiny, framework-agnostic core.
+**Web Collection SDK** is the browser-side collector that powers the [Web Collection](https://github.com/CheryMark/web-collection) console. It captures errors, performance, session replay, distributed tracing and behavior with a tiny, framework-agnostic core.
 
 ## 📑 Table of Contents
 
@@ -946,9 +946,10 @@ global.fetch = eys.wrapFetch(global.fetch)
 
 ### Electron
 
-Desktop apps use the standalone [`@web-collection/sdk-electron`](https://www.npmjs.com/package/@web-collection/sdk-electron) package (also first published at `0.1.0` in 0.5.0). It instruments the **main process** (app start / foreground-background / crash handlers) plus an optional **IPC bridge** for renderer events, and never imports `electron` — everything is dependency-injected. See its [README](https://github.com/programmerguohuajing/web-collection/blob/main/packages/sdk-electron/README.md) for the 5-line main-process setup.
+Desktop apps use the standalone [`@web-collection/sdk-electron`](https://www.npmjs.com/package/@web-collection/sdk-electron) package (also first published at `0.1.0` in 0.5.0). It instruments the **main process** (app start / foreground-background / crash handlers) plus an optional **IPC bridge** for renderer events, and never imports `electron` — everything is dependency-injected. See its [README](https://github.com/CheryMark/web-collection/blob/main/packages/sdk-electron/README.md) for the 5-line main-process setup.
 
 Cross-platform clients uniformly support `track`, `behavior`, `metric`, `error`, `pageView`, `pageLeave`, `setUser`, batch queue, retry on failure and persistence. Mini programs and native apps have no browser DOM, so rrweb screen recording is not provided; page traces, clicks and business operations should be reported via lifecycle hooks and `track`.
 
 The platform side also supports `setConsent`, `setEnabled`, `setContext`, `addBreadcrumb` and `startTransaction`. Using `instrumentApp` records app launch, foreground/background switches and preserves the original lifecycle callbacks.
+
 
