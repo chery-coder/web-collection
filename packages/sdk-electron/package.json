@@ -1,4 +1,4 @@
-﻿{
+{
   "name": "@web-collection/sdk-electron",
   "version": "0.1.0",
   "description": "Web Collection SDK for Electron (main process app-level telemetry + renderer IPC bridge). Event types reuse the existing backend whitelist; electron APIs are dependency-injected (never imported) so the package stays unit-testable.",

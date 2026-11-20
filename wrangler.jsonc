@@ -1,6 +1,7 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "web-collection",
+  "account_id": "c9bd81d548281ed42de6ced9c0eaa9cd",
   "main": "cloudflare/worker.js",
   "compatibility_date": "2026-07-21",
   "compatibility_flags": ["nodejs_compat"],
