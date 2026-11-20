@@ -695,13 +695,13 @@ onMounted(async () => {
 .teams-shell { min-height: 100vh; padding: 20px 24px 40px; box-sizing: border-box; background: var(--el-bg-color-page, #f5f7fa); }
 .teams-bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
 .teams-brand { display: flex; align-items: center; gap: 12px; }
-.brand-logo { width: 40px; height: 40px; border-radius: 10px; background: linear-gradient(135deg,#4f7cff,#3b5bdb); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 16px; }
+.brand-logo { width: 40px; height: 40px; border-radius: 10px; background: linear-gradient(135deg, var(--c-primary), var(--c-accent)); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 16px; }
 .teams-brand h1 { margin: 0; font-size: 18px; }
 .teams-brand p { margin: 2px 0 0; font-size: 12px; color: var(--el-text-color-secondary); }
 .teams-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .team-select { width: 200px; }
 .me-chip { display: inline-flex; align-items: center; gap: 8px; max-width: 220px; }
-.me-avatar { width: 28px; height: 28px; border-radius: 50%; background: linear-gradient(135deg,#6366f1,#0ea5e9); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; flex: none; }
+.me-avatar { width: 28px; height: 28px; border-radius: 50%; background: linear-gradient(135deg, var(--c-primary), var(--c-accent)); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; flex: none; }
 .section-head { display: flex; align-items: center; justify-content: space-between; margin: 8px 0 12px; }
 .section-head h2 { margin: 0; font-size: 15px; }
 .cell-stack { display: flex; flex-direction: column; line-height: 1.4; }

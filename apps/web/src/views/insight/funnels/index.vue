@@ -292,16 +292,16 @@ onMounted(loadFunnels)
     <!-- 我的漏斗 -->
     <el-card shadow="never" class="section panel">
       <template #header><div class="panel-head"><div><b>我的漏斗</b><small style="margin-left: 8px">共 {{ funnels.length }} 个</small></div><el-button type="primary" plain size="small" :disabled="compareSelection.length < 2" @click="openCompare">对比选中 ({{ compareSelection.length }})</el-button><el-button size="small" @click="exportFunnels">导出 CSV</el-button></div></template>
-      <el-table :data="funnels" border v-loading="loading" empty-text="暂无漏斗，点击右上角新建" @selection-change="compareSelection = $event">
+      <el-table :data="funnels" border v-loading="loading" empty-text="暂无漏斗，点击右上角新建" style="width: 100%" @selection-change="compareSelection = $event">
         <el-table-column type="selection" width="48" />
-        <el-table-column label="名称" min-width="200"><template #default="{ row }"><b>{{ row.name }}</b></template></el-table-column>
-        <el-table-column label="步骤数" width="90" align="center"><template #default="{ row }">{{ (row.steps || []).length }}</template></el-table-column>
-        <el-table-column label="转化窗口" width="110" align="center"><template #default="{ row }">{{ formatWindow(row.window_ms) }}</template></el-table-column>
-        <el-table-column label="创建人" width="120"><template #default="{ row }">{{ row.created_by || '—' }}</template></el-table-column>
-        <el-table-column label="更新时间" width="200" class-name="time-cell">
+        <el-table-column label="名称" min-width="180"><template #default="{ row }"><b>{{ row.name }}</b></template></el-table-column>
+        <el-table-column label="步骤数" width="84" align="center"><template #default="{ row }">{{ (row.steps || []).length }}</template></el-table-column>
+        <el-table-column label="转化窗口" width="104" align="center"><template #default="{ row }">{{ formatWindow(row.window_ms) }}</template></el-table-column>
+        <el-table-column label="创建人" width="110"><template #default="{ row }">{{ row.created_by || '—' }}</template></el-table-column>
+        <el-table-column label="更新时间" width="180" class-name="time-cell">
           <template #default="{ row }">{{ row.updated_at ? new Date(Number(row.updated_at)).toLocaleString() : '-' }}</template>
         </el-table-column>
-        <el-table-column label="操作" class-name="action-cell" width="210">
+        <el-table-column label="操作" class-name="action-cell" width="200" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" @click="openReport(row)">查看报告</el-button>
             <el-button link type="primary" @click="openEditor(row)">编辑</el-button>
@@ -431,21 +431,21 @@ onMounted(loadFunnels)
     </div>
 
     <!-- 多漏斗对比 -->
-    <el-drawer v-model="compareOpen" title="漏斗对比" size="720px">
+    <el-drawer v-model="compareOpen" title="漏斗对比" size="min(780px, 94vw)">
       <div v-loading="compareLoading">
-        <el-table :data="compareReports" border v-if="compareReports.length">
-          <el-table-column label="漏斗" min-width="160"><template #default="{ row }"><b>{{ row.meta.name }}</b></template></el-table-column>
-          <el-table-column label="进入用户" width="110" align="right"><template #default="{ row }">{{ Number(row.meta.users).toLocaleString() }}</template></el-table-column>
-          <el-table-column label="总转化率" width="110" align="right"><template #default="{ row }"><b :style="{ color: row.meta.overallRate >= 0.5 ? '#059669' : row.meta.overallRate >= 0.2 ? '#d97706' : '#dc2626' }">{{ (row.meta.overallRate * 100).toFixed(1) }}%</b></template></el-table-column>
-          <el-table-column label="完成用户" width="110" align="right"><template #default="{ row }">{{ Number(row.meta.converted).toLocaleString() }}</template></el-table-column>
-          <el-table-column label="流失用户" width="110" align="right"><template #default="{ row }">{{ Number(row.lossInsight.lostUsers).toLocaleString() }}</template></el-table-column>
-          <el-table-column label="步骤数" width="80" align="center"><template #default="{ row }">{{ (row.steps || []).length }}</template></el-table-column>
+        <el-table :data="compareReports" border v-if="compareReports.length" style="width: 100%">
+          <el-table-column label="漏斗" min-width="150"><template #default="{ row }"><b><OverflowTip :text="row.meta.name" /></b></template></el-table-column>
+          <el-table-column label="进入用户" width="96" align="right"><template #default="{ row }">{{ Number(row.meta.users).toLocaleString() }}</template></el-table-column>
+          <el-table-column label="总转化率" width="96" align="right"><template #default="{ row }"><b :style="{ color: row.meta.overallRate >= 0.5 ? '#059669' : row.meta.overallRate >= 0.2 ? '#d97706' : '#dc2626' }">{{ (row.meta.overallRate * 100).toFixed(1) }}%</b></template></el-table-column>
+          <el-table-column label="完成用户" width="96" align="right"><template #default="{ row }">{{ Number(row.meta.converted).toLocaleString() }}</template></el-table-column>
+          <el-table-column label="流失用户" width="96" align="right"><template #default="{ row }">{{ Number(row.lossInsight.lostUsers).toLocaleString() }}</template></el-table-column>
+          <el-table-column label="步骤数" width="76" align="center"><template #default="{ row }">{{ (row.steps || []).length }}</template></el-table-column>
         </el-table>
         <el-empty v-else description="暂无对比数据" />
         <div v-if="compareReports.length >= 2" style="margin-top: 16px">
           <h4 class="prd-sub">各步骤转化率对比</h4>
-          <el-table :data="compareStepRows" border size="small">
-            <el-table-column label="步骤" min-width="140"><template #default="{ row }">{{ row.step }}</template></el-table-column>
+          <el-table :data="compareStepRows" border size="small" style="width: 100%">
+            <el-table-column label="步骤" min-width="140" fixed="left"><template #default="{ row }">{{ row.step }}</template></el-table-column>
             <el-table-column v-for="r in compareReports" :key="r.meta.id" :label="r.meta.name" min-width="110" align="right">
               <template #default="{ row }">{{ row.rates[r.meta.id] != null ? (row.rates[r.meta.id] * 100).toFixed(1) + '%' : '-' }}</template>
             </el-table-column>
@@ -455,8 +455,8 @@ onMounted(loadFunnels)
     </el-drawer>
 
     <!-- 编辑器抽屉 -->
-    <el-drawer v-model="editorOpen" :title="editorForm.id ? '编辑漏斗' : '＋ 新建漏斗'" size="480px">
-      <el-form label-width="86px">
+    <el-drawer v-model="editorOpen" :title="editorForm.id ? '编辑漏斗' : '＋ 新建漏斗'" size="min(480px, 94vw)">
+      <el-form label-width="96px">
         <el-form-item label="名称"><el-input v-model="editorForm.name" maxlength="40" placeholder="如下单转化" /></el-form-item>
         <el-form-item label="应用 ID"><el-input v-model="editorForm.appId" placeholder="留空=全部应用" /></el-form-item>
       </el-form>
@@ -470,7 +470,7 @@ onMounted(loadFunnels)
         <el-button link type="danger" :icon="Delete" @click="removeStep(index)" />
       </div>
       <el-button size="small" style="margin-top: 8px" @click="addStep">＋ 加一步</el-button>
-      <el-form label-width="86px" style="margin-top: 12px">
+      <el-form label-width="96px" style="margin-top: 12px">
         <el-form-item label="转化窗口">
           <el-select v-model="editorForm.windowMs" style="width: 100%">
             <el-option v-for="option in WINDOW_OPTIONS" :key="option.value" :label="option.label" :value="option.value" />
@@ -484,10 +484,10 @@ onMounted(loadFunnels)
           </el-select>
         </el-form-item>
       </el-form>
-      <div class="node-jumps">
-        <el-button type="primary" :loading="editorSaving" @click="submitFunnel">保存</el-button>
+      <template #footer>
         <el-button @click="editorOpen = false">取消</el-button>
-      </div>
+        <el-button type="primary" :loading="editorSaving" @click="submitFunnel">保存</el-button>
+      </template>
     </el-drawer>
   </div>
 </template>
@@ -511,23 +511,23 @@ onMounted(loadFunnels)
 .k-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .k-label { font-size: 11px; color: var(--c-text-muted); }
 .k-value { font-size: 22px; font-weight: 800; font-family: var(--font-mono); line-height: 1.2; }
-.k-value.primary { color: #4f46e5; } .k-value.success { color: #059669; } .k-value.danger { color: #dc2626; }
+.k-value.primary { color: var(--c-primary); } .k-value.success { color: #059669; } .k-value.danger { color: #dc2626; }
 .k-foot { font-size: 11px; color: var(--c-text-muted); }
 /* 步骤流览 */
-.funnel-steps-flow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; padding: 14px 16px; background: linear-gradient(135deg, #f8fafc, #eef2ff); border: 1px solid #e0e7ff; border-radius: 12px; }
-.flow-step { display: flex; align-items: center; gap: 8px; padding: 8px 14px; background: #fff; border: 1px solid #e2e8f0; border-radius: 20px; box-shadow: 0 2px 6px rgba(23,32,51,.06); }
-.flow-num { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #4f46e5; color: #fff; font-size: 11px; font-weight: 700; }
-.flow-name { font-size: 12.5px; font-weight: 600; color: #2b3547; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.flow-rate { font-size: 11px; font-family: var(--font-mono); color: #059669; font-weight: 700; background: #ecfdf5; padding: 2px 8px; border-radius: 10px; }
-.flow-rate.is-first { color: #4f46e5; background: #eef2ff; }
-.flow-arrow { color: #a5b4fc; font-size: 18px; font-weight: 700; }
+.funnel-steps-flow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; padding: 14px 16px; background: linear-gradient(135deg, var(--c-surface-2), var(--c-primary-soft)); border: 1px solid var(--el-color-primary-light-8); border-radius: var(--r-lg); }
+.flow-step { display: flex; align-items: center; gap: 8px; padding: 8px 14px; background: var(--c-surface); border: 1px solid var(--c-border); border-radius: 20px; box-shadow: 0 2px 6px rgba(23,32,51,.06); }
+.flow-num { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--c-primary); color: #fff; font-size: 11px; font-weight: 700; }
+.flow-name { font-size: 12.5px; font-weight: 600; color: var(--c-text); max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.flow-rate { font-size: 11px; font-family: var(--font-mono); color: #059669; font-weight: 700; background: var(--c-success-soft); padding: 2px 8px; border-radius: 10px; }
+.flow-rate.is-first { color: var(--c-primary); background: var(--c-primary-soft); }
+.flow-arrow { color: var(--el-color-primary-light-5); font-size: 18px; font-weight: 700; }
 /* 漏斗条 */
 .funnel-step { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
-.funnel-step-label { display: flex; align-items: center; gap: 8px; width: 220px; flex: none; font-size: 12.5px; font-weight: 600; color: #2b3547; }
-.step-badge { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 7px; background: linear-gradient(135deg, #4f46e5, #7c3aed); color: #fff; font-size: 11px; font-weight: 800; flex: none; }
-.funnel-bar-wrap { flex: 1; background: #f1f5f9; border-radius: 8px; overflow: hidden; }
+.funnel-step-label { display: flex; align-items: center; gap: 8px; width: 220px; flex: none; font-size: 12.5px; font-weight: 600; color: var(--c-text); }
+.step-badge { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 7px; background: linear-gradient(135deg, var(--c-primary), var(--c-purple)); color: #fff; font-size: 11px; font-weight: 800; flex: none; }
+.funnel-bar-wrap { flex: 1; background: var(--c-surface-3); border-radius: 8px; overflow: hidden; }
 .funnel-bar { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; border-radius: 8px; color: #fff; font-size: 12.5px; font-weight: 600; min-width: fit-content; transition: width .6s cubic-bezier(.2,.8,.3,1); box-shadow: inset 0 1px 0 rgba(255,255,255,.25); }
-.funnel-bar.s1 { background: linear-gradient(90deg, #4f46e5, #6366f1); }
+.funnel-bar.s1 { background: linear-gradient(90deg, var(--c-primary), #6366f1); }
 .funnel-bar.s2 { background: linear-gradient(90deg, #7c3aed, #8b5cf6); }
 .funnel-bar.s3 { background: linear-gradient(90deg, #0891b2, #06b6d4); }
 .funnel-bar.s4 { background: linear-gradient(90deg, #059669, #10b981); }

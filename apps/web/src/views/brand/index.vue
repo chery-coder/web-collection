@@ -334,13 +334,16 @@ onMounted(load)
         </el-card>
       </div>
     </div>
+    <el-card v-else shadow="never" class="section">
+      <el-empty description="当前环境未开启品牌白标功能，请联系管理员启用后使用" />
+    </el-card>
   </div>
 </template>
 
 <style scoped>
-.brand-page { padding: 18px 20px 40px; }
+.brand-page { padding: 0; }
 .brand-grid { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 18px; align-items: start; }
-@media (max-width: 1200px) { .brand-grid { grid-template-columns: 1fr; } }
+@media (max-width: 1024px) { .brand-grid { grid-template-columns: 1fr; } }
 .color-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .color-hex { width: 140px; }
 .field-hint { font-size: 12px; color: var(--c-text-faint); margin-top: 4px; line-height: 1.5; }
@@ -349,11 +352,11 @@ onMounted(load)
 .brand-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 8px; }
 .preview-col { position: sticky; top: 18px; }
 .preview-head { display: flex; align-items: center; justify-content: space-between; font-weight: 600; }
-.mini-sidebar { background: linear-gradient(180deg, #071a30, #061426); border-radius: 10px; padding: 14px 16px; margin-bottom: 14px; }
-.mini-brand { display: flex; align-items: center; gap: 10px; color: #fff; }
+.mini-sidebar { background: var(--c-surface); border: 1px solid var(--c-border); border-radius: 10px; padding: 14px 16px; margin-bottom: 14px; }
+.mini-brand { display: flex; align-items: center; gap: 10px; color: var(--c-text); }
 .mini-brand-text { display: flex; flex-direction: column; min-width: 0; }
-.mini-brand-text strong { font-size: 15px; }
-.mini-brand-text small { color: #9fb2c8; font-size: 11px; }
+.mini-brand-text strong { font-size: 15px; color: var(--c-text); }
+.mini-brand-text small { color: var(--c-text-faint); font-size: 11px; }
 .mini-logo { width: 30px; height: 30px; border-radius: 7px; object-fit: cover; flex: none; }
 .mini-logo-text { display: inline-flex; align-items: center; justify-content: center; background: var(--c-primary, #4f46e5); color: #fff; font-weight: 700; font-size: 12px; }
 .preview-block { margin-bottom: 14px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px; border: 1px solid var(--c-border); border-radius: 10px; }

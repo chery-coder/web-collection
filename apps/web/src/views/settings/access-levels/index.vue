@@ -138,16 +138,16 @@ onMounted(load)
     </div>
 
     <!-- 审计抽屉（只读） -->
-    <el-drawer v-model="auditDrawer" title="数据访问审计" size="480px">
-      <el-table :data="auditItems" size="small" border empty-text="暂无审计记录">
-        <el-table-column label="时间" width="180" class-name="time-cell">
+    <el-drawer v-model="auditDrawer" title="数据访问审计" size="min(680px, 94vw)">
+      <el-table :data="auditItems" size="small" border empty-text="暂无审计记录" style="width: 100%">
+        <el-table-column label="时间" width="175" class-name="time-cell">
           <template #default="{ row }">{{ row.createdAt ? new Date(Number(row.createdAt)).toLocaleString() : '-' }}</template>
         </el-table-column>
-        <el-table-column label="操作者" width="140">
+        <el-table-column label="操作者" width="130">
           <template #default="{ row }"><OverflowTip :text="row.memberId || row.actor || '-'" /></template>
         </el-table-column>
-        <el-table-column prop="action" label="动作" width="110" />
-        <el-table-column label="对象" min-width="160">
+        <el-table-column prop="action" label="动作" width="100" />
+        <el-table-column label="对象" min-width="150">
           <template #default="{ row }"><OverflowTip :text="row.target || '-'" /></template>
         </el-table-column>
       </el-table>

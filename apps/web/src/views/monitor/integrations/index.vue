@@ -58,27 +58,27 @@ onMounted(loadApplications)
 </script>
 
 <template>
-  <div v-loading="pageLoading">
+  <div>
     <div class="page-heading">
       <h1>集成中心<el-tooltip content="集成中心：把 Web Collection 接入现有 DevOps 通知与迁移链路。Slack / PagerDuty 作为一等告警通道复用告警中心配置；Sentry issue 导入采用与本站采集事件一致的指纹公式，命中历史错误自动合并计数，迁移不产生重复 issue。" placement="top"><el-icon class="help-icon"><QuestionFilled /></el-icon></el-tooltip></h1>
     </div>
 
     <el-row :gutter="14" class="section">
-      <el-col :span="8">
+      <el-col :xs="24" :sm="12" :md="8">
         <el-card shadow="never">
           <template #header><div class="card-head"><b>Slack</b><el-tag size="small" type="success">告警通道</el-tag></div></template>
           <p class="desc">Incoming Webhook 推送告警文本，支持 ${var} 消息模板与请求体模板（JSON）。可与燃尽告警（SLO）联动。</p>
           <el-button type="primary" plain @click="router.push('/alerts')">去告警中心配置</el-button>
         </el-card>
       </el-col>
-      <el-col :span="8">
+      <el-col :xs="24" :sm="12" :md="8">
         <el-card shadow="never">
           <template #header><div class="card-head"><b>PagerDuty</b><el-tag size="small" type="success">告警通道</el-tag></div></template>
           <p class="desc">Events API v2 触发事件（trigger），severity 按告警级别自动映射（critical/error/warning/info），dedup_key=告警 ID。</p>
           <el-button type="primary" plain @click="router.push('/alerts')">去告警中心配置</el-button>
         </el-card>
       </el-col>
-      <el-col :span="8">
+      <el-col :xs="24" :sm="24" :md="8">
         <el-card shadow="never">
           <template #header><div class="card-head"><b>Sentry 导入</b><el-tag size="small" type="warning">数据迁移</el-tag></div></template>
           <p class="desc">粘贴 Sentry 导出的 issues JSON（或含 issues 数组的 payload），映射为站内错误 issue；指纹与原生采集对齐。</p>

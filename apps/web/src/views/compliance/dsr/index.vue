@@ -175,7 +175,7 @@ onMounted(load)
 <template>
   <div class="dsr-page">
     <div class="page-heading">
-      <h1>数据主体权利 · DSR<el-tooltip content="当前部署不支持数据主体权利 DSR（capability: dsr）。DSR（查询 / 导出 / 擦除）需要后端开启 dsr 能力位后使用（Worker 部署需设置 DSR_ENABLED=1），并依赖账号体系 RBAC（ACCOUNTS_ENABLED=1）；本页当前为只读占位，不会发起写操作。" placement="top"><el-icon class="help-icon"><QuestionFilled /></el-icon></el-tooltip></h1>
+      <h1>数据主体权利 · DSR<el-tooltip content="支持按用户标识发起合规数据查询、导出与擦除工单，提供双人审批与全程审计留痕。" placement="top"><el-icon class="help-icon"><QuestionFilled /></el-icon></el-tooltip></h1>
     </div>
     <template v-if="dsrEnabled">
       <el-alert
@@ -183,7 +183,7 @@ onMounted(load)
         class="section"
         type="warning"
         title="账号体系未开启"
-        description="数据主体权利 DSR（工单查询 / 导出 / 擦除）依赖账号体系 RBAC 权限管控与责任主体认定。当前部署未开启账号体系（需服务端设置环境变量 ACCOUNTS_ENABLED=1 并配置 ACCOUNTS_JWT_SECRET）。本页面暂不可用。"
+        description="数据主体权利 DSR 工单依赖账号体系角色权限管控与责任主体认定，请联系管理员开启账号体系后再使用。"
         show-icon
         :closable="false"
       />
@@ -192,13 +192,13 @@ onMounted(load)
         class="section"
         type="warning"
         title="需登录账号"
-        description="数据主体权利 DSR 依赖账号身份与角色权限（需要 Admin 及以上角色），请登录具备权限的账号后再进行工单管理与发起操作。"
+        description="数据主体权利 DSR 依赖账号身份与角色权限（需要管理员及以上角色），请登录具备权限的账号后再进行工单管理与发起操作。"
         show-icon
         :closable="false"
       />
       <template v-else>
       <KpiGrid :items="kpis" />
-      <el-alert v-if="loadError" class="section" type="error" :title="loadError" show-icon />
+      <el-alert v-if="loadError" class="section" type="error" :title="loadError" show-icon :closable="false"><template #default><el-button link type="primary" @click="load">重试</el-button></template></el-alert>
 
       <section class="section">
         <div class="section-head">
@@ -218,44 +218,44 @@ onMounted(load)
           </div>
         </div>
 
-        <el-table :data="list" v-loading="loading" row-key="id">
-          <el-table-column label="工单号" width="200">
+        <el-table :data="list" v-loading="loading" row-key="id" style="width: 100%">
+          <el-table-column label="工单号" width="180">
             <template #default="{ row }"><OverflowTip :text="row.id" /></template>
           </el-table-column>
-          <el-table-column label="类型" width="110">
+          <el-table-column label="类型" width="100">
             <template #default="{ row }">
               <el-tag :type="typeTag(row)" effect="light" style="white-space: nowrap">{{ typeLabel(row) }}</el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="主体标识" min-width="220">
+          <el-table-column label="主体标识" min-width="180">
             <template #default="{ row }"><OverflowTip :text="subjectDisplay(row)" /></template>
           </el-table-column>
-          <el-table-column label="状态" width="110">
+          <el-table-column label="状态" width="100">
             <template #default="{ row }">
               <el-tag :type="statusMeta(row.status).tag" effect="light" style="white-space: nowrap">{{ statusMeta(row.status).label }}</el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="命中量 (事件/问题/回放)" width="180">
+          <el-table-column label="命中量 (事件/问题/回放)" width="170">
             <template #default="{ row }">
               <span class="hit-text">{{ row.hitEvents }} / {{ row.hitIssues }} / {{ row.hitReplays }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="发起人" width="110">
+          <el-table-column label="发起人" width="104">
             <template #default="{ row }"><OverflowTip :text="row.requestedBy || '-'" /></template>
           </el-table-column>
-          <el-table-column label="审批人" width="110">
+          <el-table-column label="审批人" width="104">
             <template #default="{ row }"><OverflowTip :text="row.approvedBy || '-'" /></template>
           </el-table-column>
-          <el-table-column label="发起时间" width="185" class-name="time-cell">
+          <el-table-column label="发起时间" width="180" class-name="time-cell">
             <template #default="{ row }">
               <span style="white-space: nowrap" :class="{ 'overdue-text': isOverdue(row) }">{{ formatTime(row.createdAt) }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="操作" class-name="action-cell" width="200" fixed="right">
+          <el-table-column label="操作" class-name="action-cell" width="180" fixed="right">
             <template #default="{ row }">
-              <el-button text type="primary" @click="router.push(`/dsr/${row.id}`)">详情</el-button>
-              <el-button v-if="canSubmit(row)" text type="warning" @click="submitRequest(row)">提交审批</el-button>
-              <el-button v-if="canCancel(row)" text type="danger" @click="cancelRequest(row)">取消</el-button>
+              <el-button link type="primary" @click="router.push(`/dsr/${row.id}`)">详情</el-button>
+              <el-button v-if="canSubmit(row)" link type="warning" @click="submitRequest(row)">提交审批</el-button>
+              <el-button v-if="canCancel(row)" link type="danger" @click="cancelRequest(row)">取消</el-button>
             </template>
           </el-table-column>
         </el-table>
@@ -263,7 +263,8 @@ onMounted(load)
         <el-pagination
           v-if="total > pageSize"
           class="pager"
-          layout="prev, pager, next"
+          background
+          layout="total, prev, pager, next"
           :total="total"
           :page-size="pageSize"
           :current-page="page"
@@ -271,11 +272,14 @@ onMounted(load)
         />
       </section>
 
-      <el-dialog v-model="wizardOpen" title="发起 DSR 工单" width="680px" :close-on-click-modal="false">
+      <el-dialog v-model="wizardOpen" title="发起 DSR 工单" width="min(680px, 94vw)" :close-on-click-modal="false">
         <CreateWizard @changed="load" @close="wizardOpen = false" />
       </el-dialog>
       </template>
     </template>
+    <el-card v-else shadow="never" class="section">
+      <el-empty description="当前环境未开启数据主体权利（DSR）功能，请联系管理员在服务端启用后使用" />
+    </el-card>
   </div>
 </template>
 

@@ -74,7 +74,7 @@ onMounted(() => { void pollLive() })
   <el-alert v-if="liveError" class="table-error" type="error" :title="liveError" show-icon :closable="false"><template #default><el-button link type="primary" @click="pollLive">重试</el-button></template></el-alert>
   <EventTable title="实时事件" :rows="events" :loading="initialLoading" :total="total" :page="page" :page-size="pageSize" stream clickable @page-change="page = $event; pollLive()" @size-change="pageSize = $event; page = 1; pollLive()" @row-click="openDetail" />
   <!-- 事件详情（2026-10-14 深度测试 P1-5）：此前点击行无任何反应 -->
-  <el-dialog v-model="detailOpen" title="事件详情" width="640px" append-to-body>
+  <el-dialog v-model="detailOpen" title="事件详情" width="min(640px, 94vw)" append-to-body>
     <el-descriptions v-if="detailRow" :column="1" border size="small">
       <el-descriptions-item label="时间">{{ detailRow.ts ? new Date(detailRow.ts).toLocaleString() : '-' }}</el-descriptions-item>
       <el-descriptions-item label="类型">{{ detailRow.type || '-' }}</el-descriptions-item>

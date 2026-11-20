@@ -131,7 +131,7 @@ watch(refreshVersion, load)
       <el-table-column label="会话" min-width="180"><template #default="{ row }"><OverflowTip :text="text(row.sessionId ?? row.session_id)" /></template></el-table-column>
       <el-table-column label="Trace" min-width="180"><template #default="{ row }"><OverflowTip :text="text(row.traceId ?? row.trace_id)" /></template></el-table-column>
     </el-table>
-    <el-pagination v-if="total > 0" class="pager" v-model:current-page="query.page" v-model:page-size="query.pageSize" :total="total" layout="total, sizes, prev, pager, next" @change="load" />
+    <el-pagination v-if="total > 0" class="pager" background v-model:current-page="query.page" v-model:page-size="query.pageSize" :total="total" layout="total, sizes, prev, pager, next" @change="load" />
   </el-card>
 </template>
 

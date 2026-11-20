@@ -134,22 +134,27 @@ function nodeLabel(id) {
   <el-alert v-if="loadError" type="error" :title="loadError" show-icon :closable="false" class="panel-alert">
     <template #default><el-button link type="primary" @click="run">重试</el-button></template>
   </el-alert>
-  <el-form inline>
-    <el-form-item label="起始页面"><el-input v-model="form.startPath" clearable placeholder="留空表示任意页面" /></el-form-item>
-    <el-form-item label="结束页面"><el-input v-model="form.endPath" clearable placeholder="留空表示任意页面" /></el-form-item>
-    <el-form-item label="最大深度"><el-input-number v-model="form.maxDepth" :min="2" :max="8" /></el-form-item>
-    <el-form-item label="最少用户"><el-input-number v-model="form.minUsers" :min="1" /></el-form-item>
+  <el-form inline class="path-query-form">
+    <el-form-item label="起始页面"><el-input v-model="form.startPath" clearable placeholder="留空表示任意页面" style="width: 170px" /></el-form-item>
+    <el-form-item label="结束页面"><el-input v-model="form.endPath" clearable placeholder="留空表示任意页面" style="width: 170px" /></el-form-item>
+    <el-form-item label="最大深度"><el-input-number v-model="form.maxDepth" :min="2" :max="8" style="width: 110px" /></el-form-item>
+    <el-form-item label="最少用户"><el-input-number v-model="form.minUsers" :min="1" style="width: 110px" /></el-form-item>
     <el-form-item><el-button type="primary" :loading="loading" @click="run">分析路径</el-button></el-form-item>
   </el-form>
-  <el-alert v-if="result && !resultHasData" type="info" title="当前筛选条件暂无路径数据" show-icon :closable="false" class="panel-alert" />
+  <el-empty v-if="result && !resultHasData" description="当前筛选条件暂无路径数据" />
   <template v-else-if="result">
     <el-alert v-if="selectedNode" :title="`已选择：第 ${selectedNode.step + 1} 步 ${selectedNode.label}`" type="info" show-icon closable @close="selectedNode=null" />
     <AnalyticsChart kind="path" :result="result" @select-node="selectedNode=$event" />
-    <el-table :data="selectedEdges" border empty-text="没有满足条件的页面转移">
-      <el-table-column label="来源页面" min-width="240"><template #default="{ row }">{{ nodeLabel(row.source) }}</template></el-table-column>
-      <el-table-column label="目标页面" min-width="240"><template #default="{ row }">{{ nodeLabel(row.target) }}</template></el-table-column>
+    <el-table :data="selectedEdges" border empty-text="没有满足条件的页面转移" style="width: 100%">
+      <el-table-column label="来源页面" min-width="220"><template #default="{ row }">{{ nodeLabel(row.source) }}</template></el-table-column>
+      <el-table-column label="目标页面" min-width="220"><template #default="{ row }">{{ nodeLabel(row.target) }}</template></el-table-column>
       <el-table-column prop="users" label="用户数" width="100" />
       <el-table-column prop="sessions" label="会话数" width="100" />
     </el-table>
   </template>
 </template>
+
+<style scoped>
+.path-query-form { display: flex; flex-wrap: wrap; gap: 0 12px; }
+.path-query-form :deep(.el-form-item) { margin-right: 0; }
+</style>

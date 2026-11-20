@@ -281,7 +281,7 @@ onMounted(load)
           <span class="muted">各变体每日曝光数（保留期随 events 30d 口径）</span>
         </div>
         <MiniLineChart v-if="dailySeries.length" :series="dailySeries" height="260px" :axis-names="{ left: '曝光数' }" />
-        <el-empty v-else description="暂无曝光数据 — 实验 running 且 SDK 消费 getVariant 后开始积累" :image-size="80" />
+        <el-empty v-else description="暂无曝光数据 — 实验运行中且 SDK 接入变体获取后将自动积累" :image-size="80" />
       </section>
 
       <section class="section">
@@ -291,7 +291,7 @@ onMounted(load)
             {{ snippetCopied ? '已复制' : '复制' }}
           </el-button>
         </div>
-        <pre class="snippet"><code>{{ snippet }}</code></pre>
+        <pre class="snippet code-block"><code>{{ snippet }}</code></pre>
       </section>
     </template>
   </div>
@@ -307,7 +307,9 @@ onMounted(load)
 .block-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 12px; }
 .block-head h3 { margin: 0; font-size: 15px; }
 .muted { color: var(--el-text-color-secondary); font-size: 12px; }
-.kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.kpi-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 1024px) { .kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 768px) { .kpi-row { grid-template-columns: 1fr; } }
 .kpi-card :deep(.el-card__body) { padding: 14px 16px; }
 .kpi-label { color: var(--el-text-color-secondary); font-size: 12px; }
 .kpi-value { font-size: 22px; font-weight: 600; margin-top: 4px; }
@@ -315,7 +317,7 @@ onMounted(load)
 .value-primary { color: var(--el-color-primary); }
 .value-success { color: var(--el-color-success); }
 .value-danger { color: var(--el-color-danger); }
-.value-purple { color: #9254de; }
+.value-purple { color: var(--c-purple); }
 .winner-name { font-weight: 600; color: var(--el-color-success); }
 .row-tag { margin-left: 6px; }
 .diff-pos { color: var(--el-color-success); }
@@ -330,5 +332,5 @@ onMounted(load)
 .bar-actual { background: var(--el-color-primary-light-5); }
 .bar-drift { background: var(--el-color-warning-light-3); }
 .bar-label { position: absolute; left: 8px; top: 0; line-height: 16px; font-size: 10px; color: var(--el-text-color-secondary); }
-.snippet { margin: 0; padding: 14px; background: var(--el-fill-color-darker, #1e1e1e); color: #d4d4d4; border-radius: 6px; font-size: 12px; line-height: 1.6; overflow-x: auto; }
+.snippet { margin: 0; padding: 14px; background: var(--c-code-bg); color: var(--c-code-text); border: 1px solid var(--c-code-border); border-radius: var(--r-md); font-family: var(--font-mono); font-size: 12px; line-height: 1.6; overflow-x: auto; }
 </style>

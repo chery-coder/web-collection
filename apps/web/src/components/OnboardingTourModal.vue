@@ -126,7 +126,7 @@ defineExpose({
   <el-dialog
     v-model="visible"
     title="新手接入与管理后台引导"
-    width="760px"
+    width="min(760px, 94vw)"
     :close-on-click-modal="false"
     class="onboarding-dialog"
     destroy-on-close
@@ -584,10 +584,10 @@ defineExpose({
 }
 
 .code-container {
-  background: #1e1e2e;
-  border-radius: 8px;
+  background: var(--c-code-bg);
+  border-radius: var(--r-md);
   overflow: hidden;
-  border: 1px solid var(--el-border-color-dark);
+  border: 1px solid var(--c-code-border);
 }
 
 .code-header {
@@ -595,16 +595,18 @@ defineExpose({
   justify-content: space-between;
   align-items: center;
   padding: 8px 14px;
-  background: #252538;
-  color: #a6adc8;
+  background: var(--c-code-surface);
+  color: var(--c-code-muted);
   font-size: 12px;
 }
 
 .code-block {
   margin: 0;
   padding: 14px;
-  color: #cdd6f4;
-  font-family: 'Fira Code', Consolas, Monaco, monospace;
+  border: 0;
+  background: transparent;
+  color: var(--c-code-text);
+  font-family: var(--font-mono);
   font-size: 12.5px;
   line-height: 1.6;
   overflow-x: auto;

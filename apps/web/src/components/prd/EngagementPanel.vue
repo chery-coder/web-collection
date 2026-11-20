@@ -146,28 +146,28 @@ defineExpose({ reload: load })
       <el-alert v-if="loadError" type="error" :title="loadError" show-icon :closable="false" style="margin-bottom: 10px">
         <template #default><el-button link type="primary" @click="load">重试</el-button></template>
       </el-alert>
-      <el-table :data="items" border v-loading="loading" empty-text="暂无参与度数据（需新版 SDK 上报 page_leave 参与度字段）">
-        <el-table-column label="页面" min-width="220"><template #default="{ row }"><b>{{ row.path }}</b></template></el-table-column>
-        <el-table-column label="浏览量" width="100" align="right"><template #default="{ row }">{{ row.pv.toLocaleString() }}</template></el-table-column>
-        <el-table-column label="访客" width="90" align="right"><template #default="{ row }">{{ row.uv.toLocaleString() }}</template></el-table-column>
-        <el-table-column label="平均停留" width="100" align="right"><template #default="{ row }">{{ seconds(row.avgDwellMs) }}</template></el-table-column>
-        <el-table-column label="P90 停留" width="100" align="right"><template #default="{ row }">{{ seconds(row.p90DwellMs) }}</template></el-table-column>
-        <el-table-column label="平均滚动" width="100" align="right"><template #default="{ row }">{{ percent(row.avgScroll) }}</template></el-table-column>
-        <el-table-column label="75% 触达率" width="110" align="right"><template #default="{ row }">{{ percent(row.reach75Rate) }}</template></el-table-column>
-        <el-table-column label="跳出率" width="90" align="right"><template #default="{ row }">{{ percent(row.bounceRate) }}</template></el-table-column>
-        <el-table-column label="分享会话率" width="110" align="right"><template #default="{ row }">{{ percent(row.shareSessionRate) }}</template></el-table-column>
-        <el-table-column label="操作" width="200" class-name="action-cell">
+      <el-table :data="items" border v-loading="loading" empty-text="暂无参与度数据（需新版 SDK 上报 page_leave 参与度字段）" style="width: 100%">
+        <el-table-column label="页面" min-width="200"><template #default="{ row }"><b>{{ row.path }}</b></template></el-table-column>
+        <el-table-column label="浏览量" width="90" align="right"><template #default="{ row }">{{ row.pv.toLocaleString() }}</template></el-table-column>
+        <el-table-column label="访客" width="84" align="right"><template #default="{ row }">{{ row.uv.toLocaleString() }}</template></el-table-column>
+        <el-table-column label="平均停留" width="94" align="right"><template #default="{ row }">{{ seconds(row.avgDwellMs) }}</template></el-table-column>
+        <el-table-column label="P90 停留" width="94" align="right"><template #default="{ row }">{{ seconds(row.p90DwellMs) }}</template></el-table-column>
+        <el-table-column label="平均滚动" width="94" align="right"><template #default="{ row }">{{ percent(row.avgScroll) }}</template></el-table-column>
+        <el-table-column label="75% 触达率" width="104" align="right"><template #default="{ row }">{{ percent(row.reach75Rate) }}</template></el-table-column>
+        <el-table-column label="跳出率" width="84" align="right"><template #default="{ row }">{{ percent(row.bounceRate) }}</template></el-table-column>
+        <el-table-column label="分享会话率" width="104" align="right"><template #default="{ row }">{{ percent(row.shareSessionRate) }}</template></el-table-column>
+        <el-table-column label="操作" width="170" class-name="action-cell" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" @click="openDetail(row)" data-test="engagement-detail">单页详情</el-button>
             <el-button link type="primary" @click="openCompare(row)" data-test="engagement-compare">改版对比</el-button>
           </template>
         </el-table-column>
       </el-table>
-      <el-pagination class="pager" background layout="prev, pager, next, total" :current-page="pager.page" :page-size="pager.pageSize" :total="pager.total" @current-change="value => { pager.page = value; load() }" />
+      <el-pagination class="pager" background layout="total, prev, pager, next" :current-page="pager.page" :page-size="pager.pageSize" :total="pager.total" @current-change="value => { pager.page = value; load() }" />
     </el-card>
 
     <!-- 单页详情抽屉 -->
-    <el-drawer v-model="detailDrawer" :title="`页面详情 · ${detail?.path || ''}`" size="480px">
+    <el-drawer v-model="detailDrawer" :title="`页面详情 · ${detail?.path || ''}`" size="min(500px, 94vw)">
       <div v-loading="detailLoading">
         <template v-if="detail">
           <h4 style="margin: 0 0 8px; font-size: 13px">停留时长分布</h4>

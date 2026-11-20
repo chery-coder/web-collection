@@ -2,7 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
-  Aim, Bell, ChatDotRound, Collection, Compass, Connection, Cpu, CreditCard, DataAnalysis, DataLine, Document, DocumentChecked, EditPen, Files, Film, Filter, Fold, Guide, Lock, MagicStick, MapLocation, Menu, Monitor, Odometer, Operation, PieChart, Postcard, Reading, Search, Setting, SetUp, Share, Stopwatch, Sunny, Switch, Tickets, Upload, User, View, Warning
+  Aim, Bell, ChatDotRound, Collection, Compass, Connection, Cpu, CreditCard, DataAnalysis, DataLine, Document, DocumentChecked, EditPen, Expand, Files, Film, Filter, Fold, Guide, Lock, MagicStick, MapLocation, Menu, Monitor, Odometer, Operation, PieChart, Postcard, Reading, Search, Setting, SetUp, Share, Stopwatch, Sunny, Switch, Tickets, Upload, User, View, Warning
 } from '@element-plus/icons-vue'
 import { api, error, insightUnread, loading, loadInsightUnread, markInsightsAsRead, normalizePageResponse, refresh, refreshAll, resetPages, resetPageFilters, applyRoutePrefill, pageLoading } from '../dashboard.js'
 import { RANGE_PRESETS, rangeFromPreset, useFilterStore } from '../stores/filters.js'
@@ -18,12 +18,13 @@ import { useBrand } from '../composables/useBrand'
 
 const route = useRoute()
 const router = useRouter()
-const { accountsEnabled, isLoggedIn, loadCapabilities, loadMe, sloEnabled, syntheticEnabled, dsrEnabled, experimentsEnabled } = useAuth()
+const { accountsEnabled, isLoggedIn, loadCapabilities, loadMe, sloEnabled, syntheticEnabled, dsrEnabled, experimentsEnabled, meteringEnabled, whiteLabelEnabled } = useAuth()
 const { brandName, brandShortName, brandSubtitle, brandFooterText } = useBrand()
 const store = useFilterStore()
 const diagnosisStore = useDiagnosisStore()
 const applications = ref([])
 const menuOpen = ref(false)
+const sidebarCollapsed = ref(localStorage.getItem('web_eys_sidebar_collapsed') === '1')
 const aiDrawerOpen = ref(false)
 const aiDrawerRef = ref(null)
 const onboardingModalRef = ref(null)
@@ -31,9 +32,16 @@ const paletteRef = ref(null)
 
 function openPalette() { paletteRef.value?.open() }
 
+function toggleSidebar() {
+  sidebarCollapsed.value = !sidebarCollapsed.value
+  localStorage.setItem('web_eys_sidebar_collapsed', sidebarCollapsed.value ? '1' : '0')
+}
 function toggleMenu() { menuOpen.value = !menuOpen.value }
 function closeMenu() { menuOpen.value = false }
 function navigate(path) { closeMenu(); router.push(path) }
+function isNavActive(path) {
+  return route.path === path || route.path.startsWith(`${path}/`)
+}
 
 /** 点击通知铃铛：标记已读并记录时间戳，避免刷新后再次被旧洞察触发红点 */
 function openInsights() {
@@ -96,7 +104,14 @@ const baseGroups = [
 ]
 
 // 能力位驱动的导航显隐（B3 泛化：cap 键对应 useAuth 同名能力位，false 部署不渲染入口，其余项不受影响）
-const capFlags = { slo: sloEnabled, synthetic: syntheticEnabled, dsr: dsrEnabled, experiments: experimentsEnabled }
+const capFlags = {
+  slo: sloEnabled,
+  synthetic: syntheticEnabled,
+  dsr: dsrEnabled,
+  experiments: experimentsEnabled,
+  metering: meteringEnabled,
+  whiteLabel: whiteLabelEnabled
+}
 const groups = computed(() => baseGroups
   .map(group => ({ ...group, items: group.items.filter(item => !item.cap || Boolean(capFlags[item.cap]?.value)) }))
   .filter(group => group.items.length > 0)
@@ -104,10 +119,10 @@ const groups = computed(() => baseGroups
 
 const currentTitle = computed(() => {
   for (const group of groups.value) {
-    const item = group.items.find(entry => entry.path === route.path)
+    const item = group.items.find(entry => isNavActive(entry.path))
     if (item) return item.title
   }
-  return brandName.value
+  return route.meta?.title || brandName.value
 })
 
 async function applyGlobal() {
@@ -185,13 +200,13 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="app-wrapper">
+  <div class="app-wrapper" :class="{ 'sidebar-collapsed': sidebarCollapsed }">
     <button class="mobile-menu-btn" type="button" aria-label="打开导航" @click="toggleMenu">
       <el-icon><component :is="menuOpen ? Fold : Menu" /></el-icon>
     </button>
 
     <!-- ADR-006：全局 AI 诊断 FAB，任何页面常驻可见 -->
-    <button class="ai-fab" type="button" aria-label="AI 诊断" @click="aiDrawerOpen = true">
+    <button class="ai-fab" type="button" aria-label="AI 诊断" title="AI 诊断助手" @click="aiDrawerOpen = true">
       <el-icon><MagicStick /></el-icon>
     </button>
 
@@ -204,7 +219,7 @@ onMounted(async () => {
         <nav class="sidebar-nav" aria-label="主导航">
           <template v-for="group in groups" :key="group.label || 'overview'">
             <div v-if="group.label" class="menu-group">{{ group.label }}</div>
-            <button v-for="item in group.items" :key="item.path" type="button" class="nav-item" :class="{ active: route.path === item.path }" @click="navigate(item.path)">
+            <button v-for="item in group.items" :key="item.path" type="button" class="nav-item" :class="{ active: isNavActive(item.path) }" :title="item.title" @click="navigate(item.path)">
               <el-icon><component :is="item.icon" /></el-icon><span>{{ item.title }}</span>
             </button>
           </template>
@@ -221,34 +236,28 @@ onMounted(async () => {
         <nav class="sidebar-nav" aria-label="主导航">
           <template v-for="group in groups" :key="group.label || 'overview'">
             <div v-if="group.label" class="menu-group">{{ group.label }}</div>
-            <button v-for="item in group.items" :key="item.path" type="button" class="nav-item" :class="{ active: route.path === item.path }" @click="router.push(item.path)">
+            <button v-for="item in group.items" :key="item.path" type="button" class="nav-item" :class="{ active: isNavActive(item.path) }" :title="item.title" @click="router.push(item.path)">
               <el-icon><component :is="item.icon" /></el-icon><span>{{ item.title }}</span>
             </button>
           </template>
         </nav>
       </el-scrollbar>
-      <div class="sidebar-foot">{{ brandFooterText }}</div>
+      <div class="sidebar-foot">
+        <span class="sidebar-foot-text">{{ brandFooterText }}</span>
+        <button class="sidebar-collapse-btn" type="button" :title="sidebarCollapsed ? '展开侧边栏' : '收起侧边栏'" :aria-label="sidebarCollapsed ? '展开侧边栏' : '收起侧边栏'" @click="toggleSidebar">
+          <el-icon><component :is="sidebarCollapsed ? Expand : Fold" /></el-icon>
+        </button>
+      </div>
     </aside>
 
     <section class="main-container">
       <header class="navbar">
         <div class="topbar-title">
-          <h1>{{ currentTitle }}</h1>
+          <div class="topbar-heading">{{ currentTitle }}</div>
           <div class="sub">实时遥测</div>
         </div>
         <div class="topbar-spacer" />
         <div class="context-selectors" aria-label="全局筛选">
-          <el-button
-            type="primary"
-            plain
-            size="small"
-            class="header-tour-btn"
-            title="查看新手接入与后台引导"
-            @click="onboardingModalRef?.open(true)"
-          >
-            <el-icon><Guide /></el-icon>
-            <span>新手引导</span>
-          </el-button>
           <el-select v-model="store.appId" clearable placeholder="全部应用" class="app-selector" @change="applyGlobal">
             <el-option v-for="item in applications" :key="item.app_id" :label="item.name || item.app_id" :value="item.app_id" />
             <el-option label="全部应用" value="" />
@@ -274,8 +283,18 @@ onMounted(async () => {
             <el-icon><Search /></el-icon>
             <span class="cmd-trigger-hint"><kbd>⌘</kbd><kbd>K</kbd></span>
           </el-button>
+          <el-button
+            v-if="!(accountsEnabled && isLoggedIn)"
+            text
+            circle
+            aria-label="新手引导"
+            title="查看新手接入与后台引导"
+            @click="onboardingModalRef?.open(true)"
+          >
+            <el-icon><Guide /></el-icon>
+          </el-button>
           <el-badge :value="insightUnread" :hidden="!insightUnread" :max="99">
-            <el-button text circle aria-label="通知" @click="openInsights"><el-icon><Bell /></el-icon></el-button>
+            <el-button text circle aria-label="通知" title="AI 洞察通知" @click="openInsights"><el-icon><Bell /></el-icon></el-button>
           </el-badge>
           <el-button class="refresh-button" :loading="loading" @click="refreshAll">刷新</el-button>
           <span v-if="store.environment" class="environment-pill" :title="`当前采集环境：${store.environment}`"><i />{{ store.environment }}</span>

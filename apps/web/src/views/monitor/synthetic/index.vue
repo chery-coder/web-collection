@@ -241,11 +241,11 @@ onMounted(async () => {
 <template>
   <div class="synthetic-page">
     <div class="page-heading">
-      <h1>合成监控<el-tooltip content="当前部署不支持合成监控（capability: synthetic）。主动拨测功能需要后端开启 synthetic 能力位后使用（Worker 部署需设置 SYNTHETIC_ENABLED=1）；本页当前为只读占位，不会发起写操作。" placement="top"><el-icon class="help-icon"><QuestionFilled /></el-icon></el-tooltip></h1>
+      <h1>合成监控<el-tooltip content="定时发起 HTTP(S) 主动拨测并监控接口可用率，连续失败时自动触发告警通知。" placement="top"><el-icon class="help-icon"><QuestionFilled /></el-icon></el-tooltip></h1>
     </div>
     <template v-if="syntheticEnabled">
       <KpiGrid :items="kpis" />
-      <el-alert v-if="loadError" class="section" type="error" :title="loadError" show-icon />
+      <el-alert v-if="loadError" class="section" type="error" :title="loadError" show-icon :closable="false"><template #default><el-button link type="primary" @click="load">重试</el-button></template></el-alert>
 
       <section class="section">
         <div class="section-head">
@@ -256,41 +256,41 @@ onMounted(async () => {
           <el-button type="primary" @click="openCreate">＋ 新建探针</el-button>
         </div>
 
-        <el-table :data="list" v-loading="loading" row-key="id">
-          <el-table-column label="名称" min-width="160">
+        <el-table :data="list" v-loading="loading" row-key="id" style="width: 100%">
+          <el-table-column label="名称" min-width="150">
             <template #default="{ row }"><OverflowTip :text="row.name" /></template>
           </el-table-column>
-          <el-table-column label="URL" min-width="240">
+          <el-table-column label="URL" min-width="200">
             <template #default="{ row }"><OverflowTip :text="row.url || '-'" /></template>
           </el-table-column>
-          <el-table-column label="间隔" width="80">
+          <el-table-column label="间隔" width="76">
             <template #default="{ row }">{{ row.intervalSeconds }}s</template>
           </el-table-column>
-          <el-table-column label="最近状态" width="100">
+          <el-table-column label="最近状态" width="96">
             <template #default="{ row }">
               <el-tag v-if="statusMeta(row)" :type="statusMeta(row).tag" effect="light">{{ statusMeta(row).label }}</el-tag>
               <el-tag v-else type="info" effect="plain">未跑</el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="连续失败" width="90">
+          <el-table-column label="连续失败" width="88">
             <template #default="{ row }">
               <span :class="{ 'fail-count': Number(row.consecutiveFailures) > 0 }">{{ row.consecutiveFailures }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="可用率(24h)" width="110">
+          <el-table-column label="可用率(24h)" width="104">
             <template #default="{ row }">{{ availabilityText(row) }}</template>
           </el-table-column>
-          <el-table-column label="启用" width="80">
+          <el-table-column label="启用" width="76">
             <template #default="{ row }">
               <el-switch :model-value="row.enabled" @change="toggleEnabled(row)" />
             </template>
           </el-table-column>
-          <el-table-column label="操作" class-name="action-cell" width="250" fixed="right">
+          <el-table-column label="操作" class-name="action-cell" width="224" fixed="right">
             <template #default="{ row }">
-              <el-button text type="primary" @click="router.push(`/synthetic/${row.id}`)">详情</el-button>
-              <el-button text :loading="runningId === row.id" @click="runNow(row)">立即探测</el-button>
-              <el-button text @click="openEdit(row)">编辑</el-button>
-              <el-button text type="danger" @click="remove(row)">删除</el-button>
+              <el-button link type="primary" @click="router.push(`/synthetic/${row.id}`)">详情</el-button>
+              <el-button link type="primary" :loading="runningId === row.id" @click="runNow(row)">立即探测</el-button>
+              <el-button link @click="openEdit(row)">编辑</el-button>
+              <el-button link type="danger" @click="remove(row)">删除</el-button>
             </template>
           </el-table-column>
         </el-table>
@@ -298,7 +298,8 @@ onMounted(async () => {
         <el-pagination
           v-if="total > pageSize"
           class="pager"
-          layout="prev, pager, next"
+          background
+          layout="total, prev, pager, next"
           :total="total"
           :page-size="pageSize"
           :current-page="page"
@@ -306,7 +307,7 @@ onMounted(async () => {
         />
       </section>
 
-      <el-dialog v-model="dialogOpen" :title="editingId ? '编辑探针' : '新建探针'" width="600px">
+      <el-dialog v-model="dialogOpen" :title="editingId ? '编辑探针' : '新建探针'" width="min(600px, 94vw)">
         <el-form label-width="110px">
           <el-form-item label="名称" required>
             <el-input v-model="form.name" maxlength="80" placeholder="如：支付接口拨测" />
@@ -355,6 +356,9 @@ onMounted(async () => {
         </template>
       </el-dialog>
     </template>
+    <el-card v-else shadow="never" class="section">
+      <el-empty description="当前环境未开启合成监控功能，请联系管理员启用后使用" />
+    </el-card>
   </div>
 </template>
 
@@ -366,5 +370,4 @@ onMounted(async () => {
 .form-hint { margin-left: 10px; color: var(--el-text-color-secondary); font-size: 12px; }
 .form-hint-line { color: var(--el-text-color-secondary); font-size: 12px; margin-top: 4px; line-height: 1.4; }
 .fail-count { color: var(--el-color-danger); font-weight: 600; }
-.pager { margin-top: 12px; justify-content: flex-end; }
 </style>

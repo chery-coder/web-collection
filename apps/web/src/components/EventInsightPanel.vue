@@ -171,12 +171,12 @@ watch(() => form.eventName, () => { void loadProperties() })
 
   <el-form inline class="insight-form">
     <el-form-item label="事件">
-      <el-select v-model="form.eventName" filterable style="width:220px"><el-option v-for="item in eventNames" :key="item.name" :label="`${item.name}（${item.count}）`" :value="item.name" /></el-select>
+      <el-select v-model="form.eventName" filterable style="width:180px"><el-option v-for="item in eventNames" :key="item.name" :label="`${item.name}（${item.count}）`" :value="item.name" /></el-select>
     </el-form-item>
-    <el-form-item label="指标"><el-select v-model="form.measure" style="width:130px"><el-option label="事件数" value="events" /><el-option label="用户数" value="users" /><el-option label="会话数" value="sessions" /></el-select></el-form-item>
-    <el-form-item label="粒度"><el-select v-model="form.interval" style="width:120px"><el-option label="自动" value="auto" /><el-option label="小时" value="hour" /><el-option label="天" value="day" /><el-option label="周" value="week" /></el-select></el-form-item>
+    <el-form-item label="指标"><el-select v-model="form.measure" style="width:110px"><el-option label="事件数" value="events" /><el-option label="用户数" value="users" /><el-option label="会话数" value="sessions" /></el-select></el-form-item>
+    <el-form-item label="粒度"><el-select v-model="form.interval" style="width:100px"><el-option label="自动" value="auto" /><el-option label="小时" value="hour" /><el-option label="天" value="day" /><el-option label="周" value="week" /></el-select></el-form-item>
     <el-form-item label="拆分">
-      <el-select v-model="form.breakdown" clearable style="width:180px">
+      <el-select v-model="form.breakdown" clearable style="width:150px">
         <el-option label="版本" value="release" /><el-option label="页面" value="path" /><el-option label="浏览器" value="browser" /><el-option label="设备" value="device" />
         <el-option v-for="item in properties" :key="item.name" :label="`属性：${item.name}`" :value="`props.${item.name}`" />
       </el-select>
@@ -195,12 +195,12 @@ watch(() => form.eventName, () => { void loadProperties() })
   </div>
   <el-button link type="primary" @click="addFilter">+ 添加过滤条件</el-button>
 
-  <el-alert v-if="result && !resultHasData" type="info" title="当前筛选条件暂无事件数据" show-icon :closable="false" class="panel-alert" />
+  <el-empty v-if="result && !resultHasData" description="当前筛选条件暂无事件数据" />
   <template v-else-if="result">
     <el-space class="chart-actions"><el-radio-group v-model="chartType"><el-radio-button value="line">折线图</el-radio-button><el-radio-button value="bar">柱状图</el-radio-button></el-radio-group></el-space>
     <AnalyticsChart kind="trend" :result="result" :chart-type="chartType" />
-    <el-table :data="result.table" border>
-      <el-table-column label="时间" width="200" class-name="time-cell"><template #default="{ row }">{{ new Date(row.bucket).toLocaleString() }}</template></el-table-column>
+    <el-table :data="result.table" border style="width: 100%">
+      <el-table-column label="时间" width="180" class-name="time-cell"><template #default="{ row }">{{ new Date(row.bucket).toLocaleString() }}</template></el-table-column>
       <el-table-column prop="series" label="拆分值" min-width="180" />
       <el-table-column prop="value" label="数值" width="120" />
     </el-table>
@@ -208,6 +208,9 @@ watch(() => form.eventName, () => { void loadProperties() })
 </template>
 
 <style scoped>
+.insight-form { display: flex; flex-wrap: wrap; gap: 0 12px; }
+.insight-form :deep(.el-form-item) { margin-right: 0; }
 .filter-row { display: grid; grid-template-columns: 220px 150px 1fr 60px; gap: 8px; margin-bottom: 8px; }
+@media (max-width: 768px) { .filter-row { grid-template-columns: 1fr; } }
 .chart-actions { display: flex; justify-content: flex-end; margin-top: 10px; }
 </style>

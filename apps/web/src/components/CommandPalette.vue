@@ -118,9 +118,9 @@ defineExpose({ open, close })
 <template>
   <el-dialog
     v-model="visible"
-    custom-class="cmd-palette"
+    class="cmd-palette"
     :show-close="false"
-    width="640px"
+    width="min(640px, 94vw)"
     top="12vh"
     @opened="onOpened"
   >

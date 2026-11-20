@@ -204,13 +204,14 @@ onMounted(load)
               </el-table-column>
             </el-table>
             <el-pagination
+              background
               v-model:current-page="clickTopPage"
               v-model:page-size="clickTopPageSize"
               :total="sortedClickNodes.length"
               :page-sizes="[10, 20, 50]"
               layout="total, sizes, prev, pager, next"
               size="small"
-              class="click-top-pager"
+              class="pager click-top-pager"
             />
           </div>
         </template>

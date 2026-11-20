@@ -15,7 +15,7 @@ const { meteringEnabled } = useAuth()
 <template>
   <div class="billing-page">
     <div class="page-heading">
-      <h1>用量计费<el-tooltip content="当前部署不支持用量计量（capability: metering）。用量计量与套餐能力需要后端开启 metering 能力位后使用（Worker 部署需设置 METERING_ENABLED=1）；本页当前为只读占位，不会发起任何写请求。" placement="top"><el-icon class="help-icon"><QuestionFilled /></el-icon></el-tooltip></h1>
+      <h1>用量与套餐<el-tooltip content="按自然月统计事件上报量、回放会话数与团队席位配额，并支持在线切换套餐档位。" placement="top"><el-icon class="help-icon"><QuestionFilled /></el-icon></el-tooltip></h1>
     </div>
     <template v-if="meteringEnabled">
       <el-tabs class="billing-tabs">
@@ -27,6 +27,9 @@ const { meteringEnabled } = useAuth()
         </el-tab-pane>
       </el-tabs>
     </template>
+    <el-card v-else shadow="never" class="section">
+      <el-empty description="当前环境未开启用量计量与套餐功能，请联系管理员启用后使用" />
+    </el-card>
   </div>
 </template>
 

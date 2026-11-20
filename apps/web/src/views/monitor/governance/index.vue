@@ -241,18 +241,18 @@ onMounted(async () => {
         <el-card shadow="never" class="section panel">
           <template #header><div class="panel-head"><b>应用与采样</b><el-button type="primary" @click="editApp()">新增应用</el-button></div></template>
           <el-alert v-if="governanceError" class="table-error" type="error" :title="governanceError" show-icon :closable="false"><template #default><el-button link type="primary" @click="load">重试</el-button></template></el-alert>
-          <el-table :data="applications" border v-loading="governanceLoading" empty-text="暂无应用数据">
-            <el-table-column label="App ID" min-width="150" class-name="nowrap-cell"><template #default="{ row }"><OverflowTip :text="row.app_id" /></template></el-table-column>
-            <el-table-column label="应用名称" min-width="160" class-name="nowrap-cell"><template #default="{ row }"><OverflowTip :text="row.name" /></template></el-table-column>
-            <el-table-column prop="platform" label="平台" width="140" class-name="nowrap-cell" />
-            <el-table-column label="负责人" min-width="120" class-name="nowrap-cell"><template #default="{ row }"><OverflowTip :text="row.owner" /></template></el-table-column>
-            <el-table-column label="事件采样率" width="120"><template #default="{ row }">{{ formatRate(row.sample_rate ?? row.sampleRate) }}</template></el-table-column>
-            <el-table-column label="回放采样率" width="120"><template #default="{ row }">{{ formatRate(row.replay_sample_rate ?? row.replaySampleRate) }}</template></el-table-column>
-            <el-table-column label="版本数" width="90"><template #default="{ row }">{{ row.release_count ?? row.releaseCount ?? 0 }}</template></el-table-column>
-            <el-table-column label="状态" width="100" class-name="no-ellipsis"><template #default="{ row }"><el-tag :type="row.enabled ? 'success' : 'info'">{{ row.enabled ? '启用' : '停用' }}</el-tag></template></el-table-column>
-            <el-table-column label="操作" class-name="action-cell" width="330"><template #default="{ row }"><el-button link type="primary" @click="editApp(row)">编辑</el-button><el-button link type="primary" @click="openReleases(row)">版本</el-button><el-button link type="success" @click="openMcp(row)">MCP 接入</el-button><el-button link type="warning" @click="resetKey(row)">重置密钥</el-button><el-button link type="danger" @click="removeApp(row)">删除</el-button></template></el-table-column>
+          <el-table :data="applications" border v-loading="governanceLoading" empty-text="暂无应用数据" style="width: 100%">
+            <el-table-column label="App ID" min-width="140" class-name="nowrap-cell"><template #default="{ row }"><OverflowTip :text="row.app_id" /></template></el-table-column>
+            <el-table-column label="应用名称" min-width="150" class-name="nowrap-cell"><template #default="{ row }"><OverflowTip :text="row.name" /></template></el-table-column>
+            <el-table-column prop="platform" label="平台" width="110" class-name="nowrap-cell" />
+            <el-table-column label="负责人" min-width="110" class-name="nowrap-cell"><template #default="{ row }"><OverflowTip :text="row.owner" /></template></el-table-column>
+            <el-table-column label="事件采样率" width="100"><template #default="{ row }">{{ formatRate(row.sample_rate ?? row.sampleRate) }}</template></el-table-column>
+            <el-table-column label="回放采样率" width="100"><template #default="{ row }">{{ formatRate(row.replay_sample_rate ?? row.replaySampleRate) }}</template></el-table-column>
+            <el-table-column label="版本数" width="80"><template #default="{ row }">{{ row.release_count ?? row.releaseCount ?? 0 }}</template></el-table-column>
+            <el-table-column label="状态" width="88" class-name="no-ellipsis"><template #default="{ row }"><el-tag :type="row.enabled ? 'success' : 'info'">{{ row.enabled ? '启用' : '停用' }}</el-tag></template></el-table-column>
+            <el-table-column label="操作" class-name="action-cell" width="310" fixed="right"><template #default="{ row }"><el-button link type="primary" @click="editApp(row)">编辑</el-button><el-button link type="primary" @click="openReleases(row)">版本</el-button><el-button link type="success" @click="openMcp(row)">MCP 接入</el-button><el-button link type="warning" @click="resetKey(row)">重置密钥</el-button><el-button link type="danger" @click="removeApp(row)">删除</el-button></template></el-table-column>
           </el-table>
-          <el-pagination class="pager" background layout="sizes, prev, pager, next, total" :current-page="appPager.page" :page-size="appPager.pageSize" :page-sizes="[10, 20, 50, 100]" :total="appPager.total" @current-change="value => { appPager.page = value; load() }" @size-change="value => { appPager.page = 1; appPager.pageSize = value; load() }" />
+          <el-pagination class="pager" background layout="total, sizes, prev, pager, next" :current-page="appPager.page" :page-size="appPager.pageSize" :page-sizes="[10, 20, 50, 100]" :total="appPager.total" @current-change="value => { appPager.page = value; load() }" @size-change="value => { appPager.page = 1; appPager.pageSize = value; load() }" />
         </el-card>
 
       </el-tab-pane>
@@ -262,11 +262,11 @@ onMounted(async () => {
       </el-tab-pane>
     </el-tabs>
 
-    <el-dialog v-model="appDialog" title="应用配置" width="620px">
+    <el-dialog v-model="appDialog" title="应用配置" width="min(620px, 94vw)">
       <el-form :model="appForm" label-width="110px">
         <el-form-item label="App ID"><el-input v-model="appForm.appId" :disabled="applications.some(item => item.app_id === appForm.appId)" /></el-form-item>
         <el-form-item label="应用名称"><el-input v-model="appForm.name" /></el-form-item>
-        <el-form-item label="平台"><el-select v-model="appForm.platform"><el-option v-for="item in ['web','miniapp','uni-app','taro','react-native']" :key="item" :label="item" :value="item" /></el-select></el-form-item>
+        <el-form-item label="平台"><el-select v-model="appForm.platform" style="width: 100%"><el-option v-for="item in ['web','miniapp','uni-app','taro','react-native']" :key="item" :label="item" :value="item" /></el-select></el-form-item>
         <el-form-item label="负责人"><el-input v-model="appForm.owner" /></el-form-item>
         <el-form-item label="启用采集"><el-switch v-model="appForm.enabled" /></el-form-item>
         <el-form-item label="事件采样率"><el-slider v-model="appForm.sampleRate" :min="0" :max="1" :step="0.01" show-input /></el-form-item>
@@ -277,20 +277,22 @@ onMounted(async () => {
       </el-form>
       <template #footer><el-button @click="appDialog=false">取消</el-button><el-button type="primary" @click="submitApp">保存</el-button></template>
     </el-dialog>
-    <el-dialog v-model="collectKeyDialog" title="新采集密钥" width="620px"><el-alert type="warning" title="该密钥仅显示一次，请立即复制到 SDK collectKey 配置。" :closable="false" /><el-input :model-value="newCollectKey" readonly style="margin-top:12px" /></el-dialog>
+    <el-dialog v-model="collectKeyDialog" title="新采集密钥" width="min(620px, 94vw)"><el-alert type="warning" title="该密钥仅显示一次，请立即复制到 SDK collectKey 配置。" :closable="false" /><el-input :model-value="newCollectKey" readonly style="margin-top:12px" /></el-dialog>
 
-    <el-dialog v-model="mcpDialog" width="720px">
-      <template #title>MCP 接入（调用时采集秘钥）<el-tooltip content="MCP 客户端直接用本应用的「采集秘钥」作为 Authorization: Bearer 鉴权，无需任何额外配置；鉴权后仅能访问该应用数据。" placement="top"><el-icon class="help-icon"><QuestionFilled /></el-icon></el-tooltip></template>
+    <el-dialog v-model="mcpDialog" width="min(720px, 94vw)">
+      <template #header>
+        <div class="mcp-dialog-title">MCP 接入（调用时采集秘钥）<el-tooltip content="MCP 客户端直接用本应用的「采集秘钥」作为 Authorization: Bearer 鉴权，无需任何额外配置；鉴权后仅能访问该应用数据。" placement="top"><el-icon class="help-icon"><QuestionFilled /></el-icon></el-tooltip></div>
+      </template>
       <div style="margin:12px 0">应用 App ID：<code>{{ mcpAppId }}</code></div>
-      <el-form label-width="100px">
+      <el-form label-width="96px">
         <el-form-item label="采集秘钥">
           <el-input v-model="mcpCollectKey" placeholder="粘贴本应用采集秘钥，或点右侧按钮重置并填入" style="max-width:420px" />
           <el-button style="margin-left:8px" @click="resetAndFillKey">重置并填入</el-button>
         </el-form-item>
       </el-form>
       <el-divider>Claude Desktop / Cursor MCP 配置</el-divider>
-      <pre style="background:#0f1420;color:#e6e6e6;padding:12px;border-radius:8px;overflow:auto;font-size:12px">{{ mcpConfigJson() }}</pre>
-      <el-button type="primary" @click="copyMcpConfig">复制配置</el-button>
+      <pre class="code-block">{{ mcpConfigJson() }}</pre>
+      <el-button type="primary" style="margin-top: 12px" @click="copyMcpConfig">复制配置</el-button>
       <el-divider>端点信息</el-divider>
       <div style="line-height:1.9">
         <div>URL：<code>{{ MCP_ENDPOINT }}</code></div>
@@ -298,7 +300,7 @@ onMounted(async () => {
       </div>
     </el-dialog>
 
-    <el-dialog v-model="releaseDialog" :title="`${activeAppId} 版本管理`" width="680px">
+    <el-dialog v-model="releaseDialog" :title="`${activeAppId} 版本管理`" width="min(680px, 94vw)">
       <el-form inline @submit.prevent="submitRelease">
         <el-form-item label="版本"><el-input v-model="releaseForm.release" placeholder="例如 1.2.0" /></el-form-item>
         <el-form-item label="状态">
@@ -311,7 +313,7 @@ onMounted(async () => {
       </el-form>
       <el-alert v-if="releaseError" class="table-error" type="error" :title="releaseError" show-icon :closable="false"><template #default><el-button link type="primary" @click="loadReleasePage">重试</el-button></template></el-alert>
       <el-table :data="releases" border v-loading="releaseLoading" empty-text="暂无版本数据" style="width: 100%">
-        <el-table-column label="版本" min-width="150" show-overflow-tooltip><template #default="{ row }">{{ row.release_name || row.release || '-' }}</template></el-table-column>
+        <el-table-column label="版本" min-width="150"><template #default="{ row }"><OverflowTip :text="row.release_name || row.release || '-'" /></template></el-table-column>
         <el-table-column label="状态" width="96" class-name="no-ellipsis">
           <template #default="{ row }">
             <el-tag v-if="row.status === 'active'" type="success" size="small">活跃</el-tag>
@@ -322,15 +324,12 @@ onMounted(async () => {
         <el-table-column label="首次上报时间" width="180" class-name="time-cell"><template #default="{ row }">{{ formatDate(row.created_at ?? row.createdAt) }}</template></el-table-column>
         <el-table-column label="操作" class-name="action-cell" width="80"><template #default="{ row }"><el-button link type="danger" @click="removeRelease(row)">删除</el-button></template></el-table-column>
       </el-table>
-      <el-pagination class="pager" background layout="sizes, prev, pager, next, total" :current-page="releasePager.page" :page-size="releasePager.pageSize" :page-sizes="[10, 20, 50, 100]" :total="releasePager.total" @current-change="value => { releasePager.page = value; loadReleasePage() }" @size-change="value => { releasePager.page = 1; releasePager.pageSize = value; loadReleasePage() }" />
+      <el-pagination class="pager" background size="small" layout="total, prev, pager, next" :current-page="releasePager.page" :page-size="releasePager.pageSize" :total="releasePager.total" @current-change="value => { releasePager.page = value; loadReleasePage() }" />
     </el-dialog>
   </div>
 </template>
 
 <style scoped>
 .table-error { margin-bottom: 12px; }
-/* 状态列：完整显示，禁用全局 .el-table .cell .el-tag 的省略号裁剪 */
-:deep(.el-table td.no-ellipsis .cell) { overflow: visible !important; text-overflow: clip !important; white-space: nowrap; }
-:deep(.el-table td.no-ellipsis .cell .el-tag) { display: inline-flex; max-width: none !important; overflow: visible !important; }
-:deep(.el-table td.no-ellipsis .cell .el-tag .el-tag__content) { display: block; overflow: visible !important; text-overflow: clip !important; white-space: nowrap; }
+.mcp-dialog-title { display: flex; align-items: center; font-size: 16px; font-weight: 700; color: var(--c-text); }
 </style>

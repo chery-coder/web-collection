@@ -413,11 +413,11 @@ onBeforeUnmount(() => { cancelAnimationFrame(_renderRetryId) })
   background: #f8fafc; border: 1px solid #eef2f7; border-radius: 10px;
 }
 .heatmap-ctrl { display: flex; align-items: center; gap: 10px; }
-.heatmap-ctrl-label { font-size: 12px; color: #627085; font-weight: 600; white-space: nowrap; }
-.heatmap-ctrl-val { font-size: 11px; color: #8a96a7; font-family: ui-monospace,Consolas,monospace; min-width: 36px; }
+.heatmap-ctrl-label { font-size: 12px; color: var(--c-text-muted); font-weight: 600; white-space: nowrap; }
+.heatmap-ctrl-val { font-size: 11px; color: var(--c-text-faint); font-family: var(--font-mono); min-width: 36px; }
 .heatmap-slider { width: 130px; }
-.heatmap-ctrl-tip { margin-left: auto; font-size: 11px; color: #a0aec0; }
-.heatmap-canvas-wrap { position: relative; width: 100%; height: 420px; overflow: hidden; background: #141419; border-radius: 10px; cursor: grab; border: 1px solid #23232e; }
+.heatmap-ctrl-tip { margin-left: auto; font-size: 11px; color: var(--c-text-faint); }
+.heatmap-canvas-wrap { position: relative; width: 100%; height: 420px; overflow: hidden; background: var(--c-code-bg); border-radius: 10px; cursor: grab; border: 1px solid var(--c-code-border); }
 .heatmap-canvas-wrap:active { cursor: grabbing; }
 .heatmap-canvas--scroll { cursor: default; }
 .heatmap-canvas-inner { width: 100%; height: 100%; position: relative; }

@@ -348,7 +348,7 @@ watch(refreshVersion, () => { void loadSessions() })
 
       <!-- 右栏：节点详情 -->
       <div class="j-col detail-col">
-        <div class="j-col-head"><h3>节点详情</h3><span v-if="selectedEvent" class="health" :class="{ stalled: selectedEvent.level === 'error' }"><span class="dot" />{{ selectedEvent.category }}</span></div>
+        <div class="j-col-head"><h3>节点详情</h3><span v-if="selectedEvent" class="health" :class="{ stalled: selectedEvent.level === 'error' }"><span class="dot" />{{ CATEGORY_META[selectedEvent.category]?.label || selectedEvent.category }}</span></div>
         <div v-loading="false" class="timeline">
           <template v-if="selectedEvent">
             <div class="kv">
