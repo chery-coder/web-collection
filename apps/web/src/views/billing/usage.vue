@@ -142,7 +142,7 @@ onMounted(load)
       </span>
     </div>
 
-    <el-alert v-if="loadError" class="section" type="warning" :title="loadError" show-icon :closable="false" />
+    <el-alert v-if="loadError" class="section" type="error" :title="loadError" show-icon :closable="false"><template #default><el-button link type="primary" @click="load">重试</el-button></template></el-alert>
 
     <el-alert
       v-for="m in hardMetrics"
@@ -204,7 +204,7 @@ onMounted(load)
           <small>按事件数降序（Top 50）</small>
         </div>
       </template>
-      <el-table :data="appRows" row-key="appId" empty-text="本月暂无应用用量">
+      <el-table :data="appRows" row-key="appId" empty-text="本月暂无应用用量" style="width: 100%">
         <el-table-column label="应用" min-width="180">
           <template #default="{ row }"><OverflowTip :text="row.appName || row.appId" /></template>
         </el-table-column>
@@ -222,9 +222,9 @@ onMounted(load)
         <el-table-column label="回放会话数" width="130" align="right">
           <template #default="{ row }">{{ fmt(row.replay_sessions) }}</template>
         </el-table-column>
-        <el-table-column label="操作" class-name="action-cell" width="130" fixed="right">
+        <el-table-column label="操作" class-name="action-cell" width="110" fixed="right">
           <template #default="{ row }">
-            <el-button text type="primary" @click="viewApp(row)">查看该应用</el-button>
+            <el-button link type="primary" @click="viewApp(row)">查看该应用</el-button>
           </template>
         </el-table-column>
       </el-table>

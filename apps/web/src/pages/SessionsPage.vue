@@ -188,10 +188,10 @@ onMounted(() => { void load() })
         </template>
       </el-table-column>
     </el-table>
-    <el-pagination v-if="pager.total > 0" class="pager" v-model:current-page="pager.page" v-model:page-size="pager.pageSize" :total="pager.total" layout="total, sizes, prev, pager, next" @current-change="onSearch" @size-change="onSearch" />
+    <el-pagination v-if="pager.total > 0" class="pager" background v-model:current-page="pager.page" v-model:page-size="pager.pageSize" :total="pager.total" layout="total, sizes, prev, pager, next" @current-change="onSearch" @size-change="onSearch" />
   </el-card>
 
-  <el-drawer v-if="activeSession" v-model="drawerOpen" :title="`会话 ${activeSession.session_id}`" size="60%" :append-to-body="true">
+  <el-drawer v-if="activeSession" v-model="drawerOpen" :title="`会话 ${activeSession.session_id}`" size="min(760px, 94vw)" :append-to-body="true">
     <template #header><div style="display:flex;align-items:center;gap:12px"><span>会话 {{ activeSession.session_id?.slice(0, 16) }}...</span><el-tag v-if="activeSession.user_id" type="info" size="small">{{ activeSession.user_id }}</el-tag><el-tag v-if="activeSession.error_count" type="danger" size="small">{{ activeSession.error_count }} 个错误</el-tag></div></template>
     <div v-if="activeSession.paths.length" style="margin-bottom:16px"><b>访问路径：</b>{{ activeSession.paths.join(' → ') }}</div>
     <el-alert v-if="eventError" class="table-error" type="error" :title="eventError" show-icon :closable="false"><template #default><el-button link type="primary" @click="loadSessionEvents(activeSession.session_id)">重试</el-button></template></el-alert>

@@ -188,9 +188,9 @@ onMounted(load)
       </el-table>
     </el-card>
 
-    <el-drawer v-model="drawerOpen" title="变更套餐" size="460px">
+    <el-drawer v-model="drawerOpen" title="变更套餐" size="min(460px, 94vw)">
       <el-alert v-if="!canManage" type="warning" :closable="false" show-icon title="当前角色无套餐变更权限（需要 Admin 及以上）" />
-      <el-form v-else label-width="80px">
+      <el-form v-else label-width="104px">
         <el-form-item>
           <template #label>目标套餐<el-tooltip content="降配额将立即生效，历史用量不做追溯减免；升档请直接选择更高档位。" placement="top"><el-icon class="help-icon"><QuestionFilled /></el-icon></el-tooltip></template>
           <el-select v-model="selectedCode" placeholder="选择套餐" style="width: 100%">

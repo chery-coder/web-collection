@@ -79,7 +79,7 @@ onMounted(load)
             <!-- 列名与口径对齐（2026-10-14 深度测试 P2）：后端算的是 AVG 并已过滤异常值，此前误标 P95 -->
             <el-table-column label="平均 LCP" width="120" align="center"><template #default="{ row }">{{ milliseconds(row.lcp) }}</template></el-table-column>
           </el-table>
-          <el-pagination v-if="pager.total > 0" class="pager" v-model:current-page="pager.page" v-model:page-size="pager.pageSize" :total="pager.total" layout="total, sizes, prev, pager, next" @current-change="onSearch" @size-change="onSearch" />
+          <el-pagination v-if="pager.total > 0" class="pager" background v-model:current-page="pager.page" v-model:page-size="pager.pageSize" :total="pager.total" layout="total, sizes, prev, pager, next" @current-change="onSearch" @size-change="onSearch" />
         </el-card>
       </el-tab-pane>
       <el-tab-pane label="版本质量" name="quality">

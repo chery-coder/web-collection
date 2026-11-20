@@ -91,12 +91,12 @@ const ingestionStalledText = computed(() => {
 <template>
   <div class="page-heading"><div><h1>总览看板</h1><p>{{ store.rangeLabel }}全站遥测数据汇总 · 时间范围沿用顶部全局筛选</p></div></div>
 
-  <div v-loading="pageLoading">
+  <div>
   <KpiGrid :items="overviewKpis" />
 
   <el-card shadow="never" class="panel section ingestion-health-panel">
     <template #header><div class="panel-head"><div><h2>采集健康</h2><small>SDK 采集与入库链路状态</small></div><el-tag :type="ingestionStatusType" effect="dark">{{ ingestionStatusText }}</el-tag></div></template>
-    <div v-if="ingestionError" class="ingestion-error">监控接口暂不可达</div>
+    <el-alert v-if="ingestionError" type="error" title="监控接口暂不可达" show-icon :closable="false"><template #default><el-button link type="primary" @click="loadIngestionHealth">重试</el-button></template></el-alert>
     <div v-else-if="ingestionHealth" class="ingestion-metrics">
       <div class="im"><span class="im-k">最后入库</span><span class="im-v">{{ ingestionStalledText }}</span></div>
       <div class="im"><span class="im-k">近 1h 入库</span><span class="im-v">{{ ingestionHealth.ingestion.writtenLast1h ?? ingestionHealth.ingestion.written ?? '-' }}</span></div>
@@ -104,7 +104,7 @@ const ingestionStalledText = computed(() => {
       <div class="im"><span class="im-k">近 1h 入库告警</span><span class="im-v" :class="{ danger: ingestionHealth.ingestion.ingestErrorCount > 0 }">{{ ingestionHealth.ingestion.ingestErrorCount }}</span></div>
       <div class="im im-wide"><span class="im-k">最近错误</span><span class="im-v err">{{ ingestionHealth.ingestion.lastErrorMessage || '无' }}</span></div>
     </div>
-    <div v-else class="ingestion-error">加载中…</div>
+    <el-skeleton v-else :rows="2" animated />
   </el-card>
 
   <section class="grid overview-insights">
@@ -116,16 +116,16 @@ const ingestionStalledText = computed(() => {
   </section>
 
   <el-card shadow="never" class="panel section activity-panel">
-    <template #header><div class="panel-head"><div><h2>最近错误</h2><small>问题、追踪、日志与回放聚合</small></div><el-button>筛选</el-button></div></template>
-    <el-table :data="activityRows" empty-text="暂无活动数据">
-      <el-table-column label="发生时间" width="200" class-name="time-cell"><template #default="{ row }">{{ new Date(row.ts).toLocaleString() }}</template></el-table-column>
-      <el-table-column label="问题 / 级别" min-width="250"><template #default="{ row }"><b class="activity-title">{{ row.title }}</b><el-tag v-if="row.level !== '-'" size="small" :type="row.level === 'P1' ? 'danger' : row.level === 'P2' ? 'warning' : 'primary'">{{ row.level }}</el-tag></template></el-table-column>
-      <el-table-column label="影响" width="100"><template #default="{ row }">{{ row.impact }} 用户</template></el-table-column>
-      <el-table-column label="页面 / 接口" min-width="210"><template #default="{ row }"><OverflowTip :text="row.path || row.url || '-'" /></template></el-table-column>
-      <el-table-column label="追踪" min-width="150"><template #default="{ row }"><router-link v-if="row.traceId" :to="`/traces?traceId=${row.traceId}`">{{ row.traceId }}</router-link><span v-else>-</span></template></el-table-column>
-      <el-table-column prop="logs" label="日志" width="80" />
-      <el-table-column label="会话回放" width="120"><template #default="{ row }"><el-button v-if="row.replay" link type="primary" @click="openReplay(row.replay)">播放会话</el-button><span v-else>-</span></template></el-table-column>
-      <el-table-column prop="release" label="发布版本" width="110" />
+    <template #header><div class="panel-head"><div><h2>最近错误</h2><small>问题、追踪、日志与回放聚合</small></div><el-button link type="primary" @click="router.push('/errors')">查看全部</el-button></div></template>
+    <el-table :data="activityRows" empty-text="暂无活动数据" style="width: 100%">
+      <el-table-column label="发生时间" width="180" class-name="time-cell"><template #default="{ row }">{{ new Date(row.ts).toLocaleString() }}</template></el-table-column>
+      <el-table-column label="问题 / 级别" min-width="220"><template #default="{ row }"><OverflowTip :text="row.title" class="activity-title" /><el-tag v-if="row.level !== '-'" size="small" :type="row.level === 'P1' ? 'danger' : row.level === 'P2' ? 'warning' : 'primary'">{{ row.level }}</el-tag></template></el-table-column>
+      <el-table-column label="影响" width="90"><template #default="{ row }">{{ row.impact }} 用户</template></el-table-column>
+      <el-table-column label="页面 / 接口" min-width="190"><template #default="{ row }"><OverflowTip :text="row.path || row.url || '-'" /></template></el-table-column>
+      <el-table-column label="追踪" min-width="140"><template #default="{ row }"><router-link v-if="row.traceId" :to="`/traces?traceId=${row.traceId}`"><OverflowTip :text="row.traceId" /></router-link><span v-else>-</span></template></el-table-column>
+      <el-table-column prop="logs" label="日志" width="76" />
+      <el-table-column label="会话回放" width="104"><template #default="{ row }"><el-button v-if="row.replay" link type="primary" @click="openReplay(row.replay)">播放会话</el-button><span v-else>-</span></template></el-table-column>
+      <el-table-column prop="release" label="发布版本" width="104" />
     </el-table>
   </el-card>
 

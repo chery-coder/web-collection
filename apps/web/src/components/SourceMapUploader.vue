@@ -71,10 +71,10 @@ async function upload(file) {
 .sourcemap-dropzone :deep(.el-upload__text em) { color: var(--c-primary); font-style: normal; }
 .sourcemap-dropzone :deep(.el-upload__tip) { color: var(--c-text-faint); line-height: 1.5; }
 .sourcemap-form { grid-template-columns: 1fr 1fr; margin-top: 14px; }
-.sourcemap-example { display: grid; gap: 10px; padding: 14px; background: #0f1420; border-radius: 10px; }
-.sourcemap-example > div { display: grid; grid-template-columns: 22px minmax(0, 1fr); align-items: start; gap: 8px; color: #e6edf6; font-family: var(--font-mono); font-size: 12px; line-height: 1.5; }
-.example-index { color: #6f7c90; text-align: right; }
+.sourcemap-example { display: grid; gap: 10px; padding: 14px; background: var(--c-code-bg); border: 1px solid var(--c-code-border); border-radius: var(--r-md); }
+.sourcemap-example > div { display: grid; grid-template-columns: 22px minmax(0, 1fr); align-items: start; gap: 8px; color: var(--c-code-text); font-family: var(--font-mono); font-size: 12px; line-height: 1.5; }
+.example-index { color: var(--c-code-muted); text-align: right; }
 .sourcemap-example code { overflow-wrap: anywhere; }
 .sourcemap-note { margin: 16px 0 0; color: var(--c-text-muted); font-size: 13px; line-height: 1.6; }
-@media (max-width: 720px) { .sourcemap-form { grid-template-columns: 1fr; } }
+@media (max-width: 768px) { .sourcemap-form { grid-template-columns: 1fr; } }
 </style>

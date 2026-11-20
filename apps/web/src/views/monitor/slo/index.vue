@@ -204,11 +204,11 @@ onMounted(async () => {
 <template>
   <div class="slo-page">
     <div class="page-heading">
-      <h1>SLO / 错误预算<el-tooltip content="当前部署未开启 SLO 能力（capability: slo）。SLO / 错误预算功能需要后端开启 slo 能力位后使用；本页当前为只读占位，不会发起写操作。" placement="top"><el-icon class="help-icon"><QuestionFilled /></el-icon></el-tooltip></h1>
+      <h1>SLO / 错误预算<el-tooltip content="按应用配置可用性/错误率目标（SLO），自动追踪窗口期内的错误预算消耗与燃尽速率。" placement="top"><el-icon class="help-icon"><QuestionFilled /></el-icon></el-tooltip></h1>
     </div>
     <template v-if="sloEnabled">
       <KpiGrid :items="kpis" />
-      <el-alert v-if="loadError" class="section" type="error" :title="loadError" show-icon />
+      <el-alert v-if="loadError" class="section" type="error" :title="loadError" show-icon :closable="false"><template #default><el-button link type="primary" @click="load">重试</el-button></template></el-alert>
 
       <section class="section">
         <div class="section-head">
@@ -219,46 +219,46 @@ onMounted(async () => {
           <el-button type="primary" @click="openCreate">＋ 新建 SLO</el-button>
         </div>
 
-        <el-table :data="list" v-loading="loading" row-key="id">
-          <el-table-column label="名称" min-width="180">
+        <el-table :data="list" v-loading="loading" row-key="id" style="width: 100%">
+          <el-table-column label="名称" min-width="160">
             <template #default="{ row }"><OverflowTip :text="row.name" /></template>
           </el-table-column>
-          <el-table-column label="应用" min-width="140">
+          <el-table-column label="应用" min-width="130">
             <template #default="{ row }"><OverflowTip :text="row.appId || '-'" /></template>
           </el-table-column>
-          <el-table-column label="目标" width="100">
+          <el-table-column label="目标" width="90">
             <template #default="{ row }">{{ (row.objective * 100).toFixed(2) }}%</template>
           </el-table-column>
-          <el-table-column label="窗口" width="80">
+          <el-table-column label="窗口" width="76">
             <template #default="{ row }">{{ row.windowDays }} 天</template>
           </el-table-column>
-          <el-table-column label="SLI" width="100">
+          <el-table-column label="SLI" width="96">
             <template #default="{ row }">{{ SLI_LABELS[row.sliType] || row.sliType }}</template>
           </el-table-column>
-          <el-table-column label="达标率" width="110">
+          <el-table-column label="达标率" width="100">
             <template #default="{ row }">
               <span v-if="row.latestBudget">{{ (row.latestBudget.goodRatio * 100).toFixed(3) }}%</span>
               <span v-else class="muted">未计算</span>
             </template>
           </el-table-column>
-          <el-table-column label="预算剩余" width="110">
+          <el-table-column label="预算剩余" width="100">
             <template #default="{ row }">
               <span v-if="budgetRemaining(row)">{{ budgetRemaining(row) }}</span>
               <span v-else class="muted">—</span>
             </template>
           </el-table-column>
-          <el-table-column label="状态" width="110">
+          <el-table-column label="状态" width="96">
             <template #default="{ row }">
               <el-tag v-if="statusMeta(row)" :type="statusMeta(row).tag" effect="light">{{ statusMeta(row).label }}</el-tag>
               <el-tag v-else type="info" effect="plain">无快照</el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="操作" class-name="action-cell" width="230" fixed="right">
+          <el-table-column label="操作" class-name="action-cell" width="220" fixed="right">
             <template #default="{ row }">
-              <el-button text type="primary" @click="router.push(`/slo/${row.id}`)">详情</el-button>
-              <el-button text @click="computeNow(row)">立即计算</el-button>
-              <el-button text @click="openEdit(row)">编辑</el-button>
-              <el-button text type="danger" @click="remove(row)">删除</el-button>
+              <el-button link type="primary" @click="router.push(`/slo/${row.id}`)">详情</el-button>
+              <el-button link type="primary" @click="computeNow(row)">立即计算</el-button>
+              <el-button link @click="openEdit(row)">编辑</el-button>
+              <el-button link type="danger" @click="remove(row)">删除</el-button>
             </template>
           </el-table-column>
         </el-table>
@@ -266,7 +266,8 @@ onMounted(async () => {
         <el-pagination
           v-if="total > pageSize"
           class="pager"
-          layout="prev, pager, next"
+          background
+          layout="total, prev, pager, next"
           :total="total"
           :page-size="pageSize"
           :current-page="page"
@@ -274,7 +275,7 @@ onMounted(async () => {
         />
       </section>
 
-      <el-dialog v-model="dialogOpen" :title="editingId ? '编辑 SLO' : '新建 SLO'" width="560px">
+      <el-dialog v-model="dialogOpen" :title="editingId ? '编辑 SLO' : '新建 SLO'" width="min(560px, 94vw)">
         <el-form label-width="110px">
           <el-form-item label="名称" required>
             <el-input v-model="form.name" maxlength="80" placeholder="如：核心页面可用性" />
@@ -318,6 +319,9 @@ onMounted(async () => {
         </template>
       </el-dialog>
     </template>
+    <el-card v-else shadow="never" class="section">
+      <el-empty description="当前环境未开启 SLO / 错误预算功能，请联系管理员启用后使用" />
+    </el-card>
   </div>
 </template>
 
@@ -327,5 +331,4 @@ onMounted(async () => {
 .section-head .sub { color: var(--el-text-color-secondary); font-size: 12px; margin-top: 2px; }
 .muted { color: var(--el-text-color-secondary); }
 .form-hint { margin-left: 10px; color: var(--el-text-color-secondary); font-size: 12px; }
-.pager { margin-top: 12px; justify-content: flex-end; }
 </style>

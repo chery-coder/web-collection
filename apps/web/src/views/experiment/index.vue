@@ -242,45 +242,45 @@ onMounted(() => {
 <template>
   <div class="experiment-page">
     <div class="page-heading">
-      <h1>实验分析<el-tooltip content="当前部署不支持实验分析（capability: experiments）。A/B 实验平台需要后端开启 experiments 能力位后使用（Worker 部署需设置 EXPERIMENTS_ENABLED=1）；本页当前为只读占位，不会发起写操作。" placement="top"><el-icon class="help-icon"><QuestionFilled /></el-icon></el-tooltip></h1>
+      <h1>实验分析<el-tooltip content="支持基于一致性哈希的 A/B 实验分桶、曝光归因与显著性评估。" placement="top"><el-icon class="help-icon"><QuestionFilled /></el-icon></el-tooltip></h1>
     </div>
     <template v-if="experimentsEnabled">
       <KpiGrid :items="kpis" />
-      <el-alert v-if="loadError" class="section" type="warning" :title="loadError" show-icon :closable="false" />
+      <el-alert v-if="loadError" class="section" type="error" :title="loadError" show-icon :closable="false"><template #default><el-button link type="primary" @click="load">重试</el-button></template></el-alert>
 
       <section class="section">
         <div class="section-head">
           <div>
             <h2>实验列表</h2>
-            <div class="sub">一致性哈希分桶（anonymousId）· 同 key 全局仅一个 running · 状态机留痕</div>
+            <div class="sub">一致性哈希分桶 · 同实验标识全局仅允许一个运行中实验 · 状态流转留痕</div>
           </div>
           <el-button type="primary" @click="openCreate">＋ 新建实验</el-button>
         </div>
 
-        <el-table :data="list" v-loading="loading" row-key="id">
+        <el-table :data="list" v-loading="loading" row-key="id" style="width: 100%">
           <el-table-column label="名称" min-width="150">
             <template #default="{ row }"><OverflowTip :text="row.name" /></template>
           </el-table-column>
-          <el-table-column label="key" min-width="130">
+          <el-table-column label="实验标识" min-width="130">
             <template #default="{ row }"><OverflowTip :text="row.key" /></template>
           </el-table-column>
-          <el-table-column label="状态" width="96">
+          <el-table-column label="状态" width="90">
             <template #default="{ row }">
               <el-tag :type="statusMeta(row.status).tag" :plain="statusMeta(row.status).plain" effect="light">
                 {{ statusMeta(row.status).label }}
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="流量" width="76">
+          <el-table-column label="流量" width="72">
             <template #default="{ row }">{{ row.trafficPct }}%</template>
           </el-table-column>
-          <el-table-column label="变体数" width="76">
+          <el-table-column label="变体数" width="72">
             <template #default="{ row }">{{ Array.isArray(row.variants) ? row.variants.length : 0 }}</template>
           </el-table-column>
-          <el-table-column label="曝光数" width="96">
+          <el-table-column label="曝光数" width="88">
             <template #default="{ row }">{{ row.exposureCount ?? 0 }}</template>
           </el-table-column>
-          <el-table-column label="目标指标" width="110">
+          <el-table-column label="目标指标" width="104">
             <template #default="{ row }">{{ goalLabel(row) }}</template>
           </el-table-column>
           <el-table-column label="开始时间" width="180" class-name="time-cell">
@@ -289,18 +289,18 @@ onMounted(() => {
               <span v-else class="muted">未开始</span>
             </template>
           </el-table-column>
-          <el-table-column label="操作" class-name="action-cell" width="290" fixed="right">
+          <el-table-column label="操作" class-name="action-cell" width="210" fixed="right">
             <template #default="{ row }">
-              <el-button text type="primary" @click="router.push(`/experiments/${row.id}`)">详情</el-button>
-              <el-button v-if="row.status === 'draft' || row.status === 'paused'" text type="success"
-                @click="changeStatus(row, 'running', row.status === 'paused' ? `恢复运行实验「${row.name}」？若同 key 已有运行中实验将返回冲突。` : '')">启动</el-button>
-              <el-button v-if="row.status === 'running'" text type="warning" @click="changeStatus(row, 'paused')">暂停</el-button>
-              <el-button v-if="row.status === 'running' || row.status === 'paused'" text
+              <el-button link type="primary" @click="router.push(`/experiments/${row.id}`)">详情</el-button>
+              <el-button v-if="row.status === 'draft' || row.status === 'paused'" link type="success"
+                @click="changeStatus(row, 'running', row.status === 'paused' ? `恢复运行实验「${row.name}」？若同标识已有运行中实验将返回冲突。` : '')">启动</el-button>
+              <el-button v-if="row.status === 'running'" link type="warning" @click="changeStatus(row, 'paused')">暂停</el-button>
+              <el-button v-if="row.status === 'running' || row.status === 'paused'" link
                 @click="changeStatus(row, 'completed', `结束实验「${row.name}」？结束后停止分流与曝光。`)">完成</el-button>
-              <el-button v-if="row.status === 'completed'" text type="warning"
+              <el-button v-if="row.status === 'completed'" link type="warning"
                 @click="changeStatus(row, 'archived', `归档实验「${row.name}」？归档后仅可查看与删除。`)">归档</el-button>
-              <el-button text :disabled="row.status === 'running'" @click="openEdit(row)">编辑</el-button>
-              <el-button v-if="row.status === 'archived'" text type="danger" @click="remove(row)">删除</el-button>
+              <el-button link :disabled="row.status === 'running'" @click="openEdit(row)">编辑</el-button>
+              <el-button v-if="row.status === 'archived'" link type="danger" @click="remove(row)">删除</el-button>
             </template>
           </el-table-column>
         </el-table>
@@ -308,7 +308,8 @@ onMounted(() => {
         <el-pagination
           v-if="total > pageSize"
           class="pager"
-          layout="prev, pager, next"
+          background
+          layout="total, prev, pager, next"
           :total="total"
           :page-size="pageSize"
           :current-page="page"
@@ -316,8 +317,8 @@ onMounted(() => {
         />
       </section>
 
-      <el-drawer v-model="drawerOpen" :title="editingId ? '编辑实验' : '新建实验'" size="560px">
-        <el-form label-width="100px">
+      <el-drawer v-model="drawerOpen" :title="editingId ? '编辑实验' : '新建实验'" size="min(560px, 94vw)">
+        <el-form label-width="96px">
           <el-form-item label="应用" required>
             <el-select v-model="form.appId" filterable placeholder="选择应用" style="width: 100%" :disabled="editingRunning">
               <el-option v-for="app in applications" :key="app.appId" :label="app.name" :value="app.appId" />
@@ -326,7 +327,7 @@ onMounted(() => {
           <el-form-item label="名称" required>
             <el-input v-model="form.name" maxlength="80" placeholder="如：结算按钮改版" :disabled="editingRunning" @input="onNameInput" />
           </el-form-item>
-          <el-form-item label="key" required>
+          <el-form-item label="实验标识" required>
             <el-input v-model="form.key" maxlength="64" placeholder="checkout-button"
               :disabled="editingRunning || Boolean(editingId)" @input="keyManuallyEdited = true" />
             <div class="form-hint-line">业务分支消费键：eys.getVariant('key')；小写字母/数字/_/-，2~64 字符；创建后不可改</div>
@@ -370,7 +371,7 @@ onMounted(() => {
             <span class="form-hint">天（曝光后窗口）</span>
           </el-form-item>
           <el-alert v-if="editingRunning" type="warning" :closable="false" show-icon
-            title="running 状态的实验不可修改定义（需先暂停 → 编辑 → 启动），否则服务端返回 409。" />
+            title="运行中的实验不可直接修改定义，请先暂停后再编辑并重新启动。" />
         </el-form>
         <template #footer>
           <el-button @click="drawerOpen = false">取消</el-button>
@@ -378,6 +379,9 @@ onMounted(() => {
         </template>
       </el-drawer>
     </template>
+    <el-card v-else shadow="never" class="section">
+      <el-empty description="当前环境未开启实验分析功能，请联系管理员启用后使用" />
+    </el-card>
   </div>
 </template>
 
@@ -388,7 +392,6 @@ onMounted(() => {
 .muted { color: var(--el-text-color-secondary); }
 .form-hint { margin-left: 10px; color: var(--el-text-color-secondary); font-size: 12px; }
 .form-hint-line { color: var(--el-text-color-secondary); font-size: 12px; margin-top: 4px; line-height: 1.4; }
-.pager { margin-top: 12px; justify-content: flex-end; }
 .variant-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; padding: 0 12px; }
 .variant-name { flex: 1; }
 .variant-weight { width: 130px; }

@@ -26,18 +26,27 @@ function pushPrefill() {
   if (typeof q === 'string' && q) question.value = q
 }
 
+const convError = ref('')
+const insightError = ref('')
+
 async function loadConversations() {
+  convError.value = ''
   try {
     const data = await api('/api/ai/conversations?limit=30', { requestKey: 'assistant:conv' })
     conversations.value = data?.items || []
-  } catch { /* 忽略 */ }
+  } catch (e) {
+    convError.value = e?.message || '历史对话加载失败'
+  }
 }
 
 async function loadInsights() {
+  insightError.value = ''
   try {
     const data = await api('/api/ai/findings?status=open&limit=20', { requestKey: 'assistant:insights' })
     insights.value = data?.items || []
-  } catch { /* 忽略 */ }
+  } catch (e) {
+    insightError.value = e?.message || '主动洞察加载失败'
+  }
 }
 
 async function send() {
@@ -112,12 +121,13 @@ onMounted(() => { pushPrefill(); loadConversations(); loadInsights() })
         <el-button :icon="Plus" size="small" @click="newChat" />
       </div>
       <div class="conv-list">
+        <el-alert v-if="convError" type="error" :title="convError" show-icon :closable="false" style="margin-bottom: 8px"><template #default><el-button link type="primary" @click="loadConversations">重试</el-button></template></el-alert>
         <div
           v-for="c in conversations" :key="c.id"
           class="conv-item" :class="{ active: c.id === activeConvId }"
           @click="openConversation(c)"
         >{{ c.title || '未命名对话' }}</div>
-        <p v-if="!conversations.length" class="empty">暂无历史对话</p>
+        <p v-if="!conversations.length && !convError" class="empty">暂无历史对话</p>
       </div>
     </aside>
 
@@ -145,19 +155,22 @@ onMounted(() => { pushPrefill(); loadConversations(); loadInsights() })
     <aside class="col col-right">
       <div class="col-head"><el-icon><BellFilled /></el-icon> 主动洞察</div>
       <div class="insight-list">
+        <el-alert v-if="insightError" type="error" :title="insightError" show-icon :closable="false" style="margin-bottom: 8px"><template #default><el-button link type="primary" @click="loadInsights">重试</el-button></template></el-alert>
         <div v-for="f in insights" :key="f.id" class="insight-item" @click="useInsight(f)">
           <el-tag size="small">{{ SCOPE_LABEL[f.scope] || f.scope }}</el-tag>
           <p>{{ f.summary }}</p>
         </div>
-        <p v-if="!insights.length" class="empty">暂无未处理洞察</p>
+        <p v-if="!insights.length && !insightError" class="empty">暂无未处理洞察</p>
       </div>
     </aside>
   </div>
 </template>
 
 <style scoped>
-.assistant-page { display: grid; grid-template-columns: 240px 1fr 280px; height: calc(100vh - 120px); gap: 12px; padding: 12px 16px; }
-.col { border: 1px solid var(--el-border-color-lighter); border-radius: 10px; display: flex; flex-direction: column; min-height: 0; background: var(--el-bg-color); }
+.assistant-page { display: grid; grid-template-columns: 240px minmax(0, 1fr) 280px; height: calc(100vh - 120px); gap: 14px; }
+@media (max-width: 1100px) { .assistant-page { grid-template-columns: 220px minmax(0, 1fr); } .col-right { display: none; } }
+@media (max-width: 768px) { .assistant-page { grid-template-columns: 1fr; height: auto; } .col-left { max-height: 220px; } .col-center { min-height: 460px; } }
+.col { border: 1px solid var(--c-border); border-radius: var(--r-xl); display: flex; flex-direction: column; min-height: 0; background: var(--c-surface); box-shadow: var(--sh-sm); }
 .col-head { display: flex; align-items: center; gap: 6px; padding: 12px 14px; font-weight: 600; border-bottom: 1px solid var(--el-border-color-lighter); }
 .col-left .col-head { justify-content: space-between; }
 .conv-list, .insight-list, .chat-scroll { overflow-y: auto; padding: 10px 12px; flex: 1; min-height: 0; }

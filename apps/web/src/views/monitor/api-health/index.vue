@@ -243,7 +243,7 @@ watch(refreshVersion, () => load(), { immediate: true })
       v-if="filtered.length > 0"
       class="pager"
       background
-      layout="total, sizes, prev, pager, next, jumper"
+      layout="total, sizes, prev, pager, next"
       :current-page="page"
       :page-size="pageSize"
       :page-sizes="[10, 20, 50, 100]"
@@ -263,12 +263,12 @@ watch(refreshVersion, () => load(), { immediate: true })
     <TopologyChart :nodes="topology.nodes" :edges="topology.edges" height="420px" empty-text="暂无端点可绘制拓扑" />
   </el-card>
 
-  <el-drawer v-model="drawerOpen" :title="`端点详情 · ${activeEndpoint}`" size="60%">
+  <el-drawer v-model="drawerOpen" :title="`端点详情 · ${activeEndpoint}`" size="min(740px, 94vw)">
     <div v-loading="seriesLoading">
-      <el-alert v-if="!series.length && !seriesLoading" type="info" :closable="false" show-icon title="暂无该端点的时序数据" />
+      <el-empty v-if="!series.length && !seriesLoading" description="暂无该端点的时序数据" />
       <template v-else>
         <MiniLineChart :series="seriesChart" :axis-names="{ left: '耗时(ms)', right: '错误率(%)' }" height="260px" />
-        <el-table :data="series" size="small" border class="series-table">
+        <el-table :data="series" size="small" border class="series-table" style="width: 100%">
           <el-table-column label="时间" min-width="170" class-name="time-cell">
             <template #default="{ row }">{{ new Date(row.bucket).toLocaleString() }}</template>
           </el-table-column>

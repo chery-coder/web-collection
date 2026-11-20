@@ -12,15 +12,17 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { ArrowDown, Switch, Setting, SwitchButton } from '@element-plus/icons-vue'
+import { ArrowDown, Guide, Switch, Setting, SwitchButton } from '@element-plus/icons-vue'
 import { useAuth, ROLE_LABELS, LEVEL_LABELS } from '../composables/useAuth'
+import { useBrand } from '../composables/useBrand'
 import OverflowTip from './OverflowTip.vue'
 
 defineProps({ loading: Boolean })
 const apiKey = defineModel('apiKey', { type: String, default: '' })
-defineEmits(['refresh'])
+const emit = defineEmits(['refresh', 'openTour'])
 
 const { me, currentTeamId, accountsEnabled, logout, switchTeam, loadCapabilities } = useAuth()
+const { brandName } = useBrand()
 const router = useRouter()
 const switching = ref(false)
 
@@ -129,7 +131,7 @@ onMounted(() => {
 .header-account-container { display: inline-flex; align-items: center; gap: 8px; }
 .account-menu { display: inline-flex; align-items: center; margin-left: 4px; }
 .account-trigger { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; outline: none; max-width: 280px; }
-.account-avatar { width: 32px; height: 32px; border-radius: 50%; background: linear-gradient(135deg,#6366f1,#0ea5e9); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; flex: none; }
+.account-avatar { width: 32px; height: 32px; border-radius: 50%; background: linear-gradient(135deg, var(--c-primary), var(--c-accent)); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; flex: none; }
 .account-email { max-width: 200px; overflow: hidden; }
 .account-summary { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 .as-email { max-width: 220px; }

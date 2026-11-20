@@ -71,7 +71,7 @@ function fmt(n) { return (Number(n) || 0).toLocaleString() }
 .step-node .row .v { font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: var(--c-text); }
 .step-node .row .v.danger { color: var(--c-danger); }
 .step-node .conv { margin-top: 10px; height: 6px; border-radius: 4px; background: var(--c-surface-3); overflow: hidden; }
-.step-node .conv i { display: block; height: 100%; background: linear-gradient(90deg, var(--c-primary), var(--c-primary-2, #6366f1)); }
+.step-node .conv i { display: block; height: 100%; background: linear-gradient(90deg, var(--c-primary), var(--el-color-primary-light-3)); }
 .connector { flex: 0 0 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--c-text-muted); }
 .connector .pct { font-family: var(--font-mono); font-size: 13px; font-weight: 600; color: var(--c-primary); }
 .connector .lost { font-size: 11px; color: var(--c-danger); }

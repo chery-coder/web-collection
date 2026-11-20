@@ -167,7 +167,7 @@ onMounted(load)
           <template #default="{ row }"><OverflowTip :text="row.message || '-'" /></template>
         </el-table-column>
         <el-table-column label="投递状态" width="110">
-          <template #default="{ row }">{{ row.status || 'pending' }}</template>
+          <template #default="{ row }">{{ ({ pending: '待投递', sent: '已投递', failed: '失败', acknowledged: '已确认', resolved: '已解决' })[row.status] || row.status || '待投递' }}</template>
         </el-table-column>
       </el-table>
       <el-empty v-if="!alerts.length && !loading" description="暂无燃尽告警" :image-size="60" />

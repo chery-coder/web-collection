@@ -276,7 +276,7 @@ onMounted(() => { load(); loadChannels(); loadApplications() })
       <el-table-column prop="threshold" label="阈值" width="100"><template #default="{ row }">{{ row.threshold != null ? Number(row.threshold).toFixed(2) : '-' }}</template></el-table-column>
       <el-table-column label="状态" width="110" class-name="no-ellipsis"><template #default="{ row }"><el-tag :type="statusType(row.status)" size="small">{{ statusLabel(row.status) }}</el-tag><el-tag v-if="isSnoozed(row)" type="warning" size="small" style="margin-left: 4px" :title="snoozeLabel(row)">静默中</el-tag></template></el-table-column>
       <el-table-column label="通知" width="110" class-name="no-ellipsis"><template #default="{ row }"><el-tag :type="row.notified ? 'success' : 'info'" size="small">{{ row.notified ? '已发送' : '未发送' }}</el-tag></template></el-table-column>
-      <el-table-column label="操作" class-name="action-cell" width="260" fixed="right">
+      <el-table-column label="操作" class-name="action-cell" width="276" fixed="right">
         <template #default="{ row }">
           <div class="row-actions">
           <el-button v-if="row.status === 'pending'" link type="primary" size="small" @click="acknowledge(row)">处理</el-button>
@@ -298,7 +298,7 @@ onMounted(() => { load(); loadChannels(); loadApplications() })
         </template>
       </el-table-column>
     </el-table>
-    <el-pagination v-if="pager.total > 0" class="pager" v-model:current-page="pager.page" v-model:page-size="pager.pageSize" :total="pager.total" layout="total, sizes, prev, pager, next" @current-change="onPageChange" @size-change="onPageChange" />
+    <el-pagination v-if="pager.total > 0" class="pager" background v-model:current-page="pager.page" v-model:page-size="pager.pageSize" :total="pager.total" layout="total, sizes, prev, pager, next" @current-change="onPageChange" @size-change="onPageChange" />
   </el-card>
 
   <el-card shadow="never" class="section panel">
@@ -308,16 +308,16 @@ onMounted(() => { load(); loadChannels(); loadApplications() })
         <el-button type="primary" @click="editChannel()">新增渠道</el-button>
       </div>
     </template>
-    <el-table :data="channels" border v-loading="channelsLoading" empty-text="暂无通知渠道">
-      <el-table-column label="名称" min-width="160"><template #default="{ row }"><OverflowTip :text="row.name" /></template></el-table-column>
-      <el-table-column label="类型" min-width="130"><template #default="{ row }"><OverflowTip :text="channelTypeLabel(row.type)" /></template></el-table-column>
-      <el-table-column label="服务地址" min-width="130"><template #default="{ row }"><el-tag :type="row.configured ? 'success' : 'danger'" size="small">{{ channelEndpointStatus(row) }}</el-tag></template></el-table-column>
-      <el-table-column label="接收人" min-width="180"><template #default="{ row }"><OverflowTip :text="row.config?.recipients || '-'" /></template></el-table-column>
-      <el-table-column label="应用范围" width="160"><template #default="{ row }"><OverflowTip :text="channelScope(row)" /></template></el-table-column>
-      <el-table-column label="级别" width="180"><template #default="{ row }"><OverflowTip :text="channelFilters(row.levels)" /></template></el-table-column>
-      <el-table-column label="指标" width="220"><template #default="{ row }"><OverflowTip :text="channelFilters(row.metrics)" /></template></el-table-column>
-      <el-table-column label="状态" width="90"><template #default="{ row }"><el-tag :type="row.enabled ? 'success' : 'info'" size="small">{{ row.enabled ? '启用' : '停用' }}</el-tag></template></el-table-column>
-      <el-table-column label="操作" class-name="action-cell" width="240" fixed="right">
+    <el-table :data="channels" border v-loading="channelsLoading" empty-text="暂无通知渠道" style="width: 100%">
+      <el-table-column label="名称" min-width="150"><template #default="{ row }"><OverflowTip :text="row.name" /></template></el-table-column>
+      <el-table-column label="类型" min-width="120"><template #default="{ row }"><OverflowTip :text="channelTypeLabel(row.type)" /></template></el-table-column>
+      <el-table-column label="服务地址" min-width="120"><template #default="{ row }"><el-tag :type="row.configured ? 'success' : 'danger'" size="small">{{ channelEndpointStatus(row) }}</el-tag></template></el-table-column>
+      <el-table-column label="接收人" min-width="160"><template #default="{ row }"><OverflowTip :text="row.config?.recipients || '-'" /></template></el-table-column>
+      <el-table-column label="应用范围" width="150"><template #default="{ row }"><OverflowTip :text="channelScope(row)" /></template></el-table-column>
+      <el-table-column label="级别" width="150"><template #default="{ row }"><OverflowTip :text="channelFilters(row.levels)" /></template></el-table-column>
+      <el-table-column label="指标" width="180"><template #default="{ row }"><OverflowTip :text="channelFilters(row.metrics)" /></template></el-table-column>
+      <el-table-column label="状态" width="84"><template #default="{ row }"><el-tag :type="row.enabled ? 'success' : 'info'" size="small">{{ row.enabled ? '启用' : '停用' }}</el-tag></template></el-table-column>
+      <el-table-column label="操作" class-name="action-cell" width="220" fixed="right">
         <template #default="{ row }">
           <div class="row-actions">
           <el-button link type="primary" size="small" @click="editChannel(row)">编辑</el-button>
@@ -331,7 +331,7 @@ onMounted(() => { load(); loadChannels(); loadApplications() })
   </el-card>
 
   <el-dialog v-model="channelDialog" :title="channelForm.id ? '编辑渠道' : '新增渠道'" width="min(760px, calc(100vw - 32px))" :loading="channelSaving">
-    <el-form :model="channelForm" :rules="channelRules" ref="channelFormRef" label-width="130px">
+    <el-form :model="channelForm" :rules="channelRules" ref="channelFormRef" label-width="148px">
       <el-form-item label="名称" prop="name"><el-input v-model="channelForm.name" /></el-form-item>
       <el-form-item label="类型" prop="type"><el-select v-model="channelForm.type" style="width:100%"><el-option v-for="t in ['email','webhook','sms','dingtalk','feishu','feishu_app','wecom','slack','pagerduty']" :key="t" :label="channelTypeLabel(t)" :value="t" /></el-select></el-form-item>
       <el-form-item v-if="channelForm.type !== 'feishu_app' && channelForm.type !== 'pagerduty'" label="服务地址" required>

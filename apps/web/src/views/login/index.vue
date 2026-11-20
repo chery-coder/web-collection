@@ -52,7 +52,8 @@ onMounted(async () => {
       /* token 失效，留在登录页 */
     }
   }
-  mode.value = canRegister.value ? 'register' : 'login'
+  const wantRegister = Boolean(inviteToken.value) || route.query.mode === 'register'
+  mode.value = wantRegister && canRegister.value ? 'register' : 'login'
   ready.value = true
 })
 

@@ -233,13 +233,12 @@ onMounted(load)
 
           <div style="margin: 16px 0 6px; font-size: 13px; font-weight: 650">样例事件</div>
           <pre v-for="(sample, index) in detail.samples.slice(0, 2)" :key="index" class="kv-json" style="margin-bottom: 8px">{{ JSON.stringify({ ts: sample.ts, path: sample.path, props: sample.props, context: sample.context }, null, 2) }}</pre>
-
-          <div class="node-jumps">
-            <el-button size="small" type="primary" @click="openRegister(detail.name)">登记含义</el-button>
-            <el-button size="small" @click="drawer = false">关闭</el-button>
-          </div>
         </template>
       </div>
+      <template v-if="detail" #footer>
+        <el-button @click="drawer = false">关闭</el-button>
+        <el-button type="primary" @click="openRegister(detail.name)">登记含义</el-button>
+      </template>
     </el-drawer>
 
     <!-- 登记含义 -->
