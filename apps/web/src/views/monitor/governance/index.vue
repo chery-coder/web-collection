@@ -298,7 +298,7 @@ onMounted(async () => {
       </div>
     </el-dialog>
 
-    <el-dialog v-model="releaseDialog" :title="`${activeAppId} 版本管理`" width="620px">
+    <el-dialog v-model="releaseDialog" :title="`${activeAppId} 版本管理`" width="680px">
       <el-form inline @submit.prevent="submitRelease">
         <el-form-item label="版本"><el-input v-model="releaseForm.release" placeholder="例如 1.2.0" /></el-form-item>
         <el-form-item label="状态">
@@ -310,17 +310,17 @@ onMounted(async () => {
         <el-form-item><el-button type="primary" @click="submitRelease">添加</el-button></el-form-item>
       </el-form>
       <el-alert v-if="releaseError" class="table-error" type="error" :title="releaseError" show-icon :closable="false"><template #default><el-button link type="primary" @click="loadReleasePage">重试</el-button></template></el-alert>
-      <el-table :data="releases" border v-loading="releaseLoading" empty-text="暂无版本数据">
-        <el-table-column label="版本" min-width="180"><template #default="{ row }">{{ row.release_name || row.release || '-' }}</template></el-table-column>
-        <el-table-column label="状态" width="120">
+      <el-table :data="releases" border v-loading="releaseLoading" empty-text="暂无版本数据" style="width: 100%">
+        <el-table-column label="版本" min-width="150" show-overflow-tooltip><template #default="{ row }">{{ row.release_name || row.release || '-' }}</template></el-table-column>
+        <el-table-column label="状态" width="96" class-name="no-ellipsis">
           <template #default="{ row }">
             <el-tag v-if="row.status === 'active'" type="success" size="small">活跃</el-tag>
             <el-tag v-else-if="row.status === 'archived'" type="info" size="small">已归档</el-tag>
             <span v-else>{{ formatReleaseStatus(row.status) }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="首次上报时间" width="200" class-name="time-cell"><template #default="{ row }">{{ formatDate(row.created_at ?? row.createdAt) }}</template></el-table-column>
-        <el-table-column label="操作" class-name="action-cell" width="100"><template #default="{ row }"><el-button link type="danger" @click="removeRelease(row)">删除</el-button></template></el-table-column>
+        <el-table-column label="首次上报时间" width="180" class-name="time-cell"><template #default="{ row }">{{ formatDate(row.created_at ?? row.createdAt) }}</template></el-table-column>
+        <el-table-column label="操作" class-name="action-cell" width="80"><template #default="{ row }"><el-button link type="danger" @click="removeRelease(row)">删除</el-button></template></el-table-column>
       </el-table>
       <el-pagination class="pager" background layout="sizes, prev, pager, next, total" :current-page="releasePager.page" :page-size="releasePager.pageSize" :page-sizes="[10, 20, 50, 100]" :total="releasePager.total" @current-change="value => { releasePager.page = value; loadReleasePage() }" @size-change="value => { releasePager.page = 1; releasePager.pageSize = value; loadReleasePage() }" />
     </el-dialog>
