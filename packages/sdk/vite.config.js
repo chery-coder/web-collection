@@ -12,7 +12,7 @@ import { defineConfig } from 'vite'
 
 // 取 package.json 版本，构建时注入 SDK_VERSION（避免手写常量漏改导致版本失真）。
 const SDK_VERSION = JSON.parse(
-  readFileSync(resolvePath(process.cwd(), 'package.json'), 'utf8')
+  readFileSync(resolvePath(process.cwd(), 'package.json'), 'utf8').replace(/^\uFEFF/, '')
 ).version
 
 export default defineConfig({

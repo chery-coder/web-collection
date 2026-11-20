@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite'
 import { readFileSync } from 'node:fs'
 
-const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf-8'))
+const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf-8').replace(/^\uFEFF/, ''))
 
 // 主进程入口（src/index.js）：外部化平台内核与 electron —— 运行时由宿主提供。
 export default defineConfig({
