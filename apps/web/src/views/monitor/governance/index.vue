@@ -175,7 +175,10 @@ async function loadReleasePage() {
     releases.value = normalized.items.map(normalizeRelease)
     Object.assign(releasePager, normalized)
   } catch (error) {
-    if (requestId === releaseRequestId && error?.code !== 'ABORT_ERR') releaseError.value = error.message || '版本列表加载失败'
+    if (requestId === releaseRequestId && error?.code !== 'ABORT_ERR') {
+      const msg = error.message === 'Failed to fetch' ? '网络连接异常或服务未响应，请点击重试' : (error.message || '版本列表加载失败')
+      releaseError.value = msg
+    }
   } finally {
     if (requestId === releaseRequestId) releaseLoading.value = false
   }
