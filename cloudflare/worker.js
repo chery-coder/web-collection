@@ -1204,7 +1204,15 @@ async function adminApi(request, env, url) {
   if (/^\/api\/applications\/[^/]+$/.test(path) && request.method === 'PUT') return saveApplication(env, decodeURIComponent(path.split('/').at(-1)), await request.json())
   if (/\/collect-key$/.test(path) && request.method === 'POST') return rotateKey(env, decodeURIComponent(path.split('/').at(-2)))
   if (/\/releases$/.test(path) && request.method === 'GET') return releaseList(env, decodeURIComponent(path.split('/').at(-2)), url)
-  if (/\/releases\/[^/]+$/.test(path) && request.method === 'DELETE') { await env.DB.prepare('delete from releases where app_id=? and release_name=?').bind(decodeURIComponent(path.split('/').at(-3)),decodeURIComponent(path.split('/').at(-1))).run(); return json({ok:true}) }
+  if (/\/releases\/[^/]+$/.test(path) && request.method === 'DELETE') {
+    try {
+      await env.DB.prepare('delete from releases where app_id=? and release_name=?').bind(decodeURIComponent(path.split('/').at(-3)),decodeURIComponent(path.split('/').at(-1))).run();
+      return json({ok:true})
+    } catch (err) {
+      console.error('[deleteRelease] error:', err?.message || err)
+      return json({ error: err?.message || 'delete release failed' }, 500)
+    }
+  }
   if (/\/releases\/[^/]+$/.test(path) && request.method === 'PUT') return saveRelease(env, decodeURIComponent(path.split('/').at(-3)), decodeURIComponent(path.split('/').at(-1)), await request.json())
   if (path === '/api/settings') return request.method === 'PUT' ? saveSettings(env, await request.json()) : json(await settings(env))
   if (path === '/api/alerts') return alertList(env, url)
@@ -1797,7 +1805,30 @@ async function alertPatch(env,id,input){
 // D2 FR-7：登录态（via=session 且有 teamId）时按团队过滤应用（team_id 为 null 的存量应用全员可见）；
 // api_key/system 与匿名（accounts=false）看全部，对齐 Node governance.listApplications 语义。
 async function applicationList(env,url,auth){const teamScoped=auth?.via==='session'&&auth.teamId,teamWhere=teamScoped?'where (a.team_id is null or a.team_id=?)':'',teamVals=teamScoped?[auth.teamId]:[];const select=`select a.app_id,a.name,a.platform,a.owner,a.enabled,a.sample_rate,a.replay_sample_rate,a.rules_json,a.team_id,a.created_at,a.updated_at,(a.collect_key_hash is not null) collect_key_enabled,coalesce(rc.release_count,0) release_count from applications a left join (select app_id,count(*) release_count from releases group by app_id) rc on rc.app_id=a.app_id ${teamWhere} order by a.updated_at desc`;if(!url.searchParams.has('page')&&!url.searchParams.has('pageSize'))return json((await env.DB.prepare(select).bind(...teamVals).all()).results.map(mapApplication));const page=Math.max(1,Number(url.searchParams.get('page')||1)),pageSize=Math.min(100,Math.max(1,Number(url.searchParams.get('pageSize')||10))),[rows,total]=await Promise.all([env.DB.prepare(`${select} limit ? offset ?`).bind(...teamVals,pageSize,(page-1)*pageSize).all(),env.DB.prepare(`select count(*) count from applications a ${teamWhere}`).bind(...teamVals).first()]);return json({items:rows.results.map(mapApplication),total:Number(total.count),page,pageSize})}
-async function releaseList(env,appId,url){const page=Math.max(1,Number(url.searchParams.get('page')||1)),pageSize=Math.min(100,Math.max(1,Number(url.searchParams.get('pageSize')||10))),[rows,total]=await Promise.all([env.DB.prepare('select * from releases where app_id=? order by created_at desc limit ? offset ?').bind(appId,pageSize,(page-1)*pageSize).all(),env.DB.prepare('select count(*) count from releases where app_id=?').bind(appId).first()]);return json({items:rows.results,total:Number(total.count),page,pageSize})}
+async function releaseList(env, appId, url) {
+  try {
+    const page = Math.max(1, Number(url.searchParams.get('page') || 1))
+    const pageSize = Math.min(100, Math.max(1, Number(url.searchParams.get('pageSize') || 10)))
+    const [rows, total] = await Promise.all([
+      env.DB.prepare('select * from releases where app_id=? order by created_at desc limit ? offset ?')
+        .bind(appId, pageSize, (page - 1) * pageSize).all().catch(err => {
+          console.error('[releaseList] query releases error:', err?.message || err)
+          return { results: [] }
+        }),
+      env.DB.prepare('select count(*) count from releases where app_id=?')
+        .bind(appId).first().catch(err => {
+          console.error('[releaseList] count releases error:', err?.message || err)
+          return { count: 0 }
+        })
+    ])
+    const items = Array.isArray(rows?.results) ? rows.results : []
+    const count = Number(total?.count ?? 0)
+    return json({ items, total: count, page, pageSize })
+  } catch (err) {
+    console.error('[releaseList] fatal error:', err?.message || err)
+    return json({ items: [], total: 0, page: 1, pageSize: 10, error: err?.message || 'query failed' }, 200)
+  }
+}
 function isNativeReplayEventW(event){
   const platform=String(event?.props?.platform||'').toLowerCase()
   return event?.name==='canvas_snapshot'||event?.name==='pointer_event'||event?.props?.snapshot_type==='image_png'||platform==='flutter'||platform==='react-native'||platform==='react_native'
@@ -2002,7 +2033,15 @@ async function funnelList(env,url){const page=Math.max(1,Number(url.searchParams
 
 async function saveApplication(env,id,input){const now=Date.now(),rules={allowedOrigins:strings(input.rules?.allowedOrigins),blockedTypes:strings(input.rules?.blockedTypes),blockedNames:strings(input.rules?.blockedNames)};await env.DB.prepare(`insert into applications(app_id,name,platform,owner,enabled,sample_rate,replay_sample_rate,rules_json,created_at,updated_at) values(?,?,?,?,?,?,?,?,?,?) on conflict(app_id) do update set name=excluded.name,platform=excluded.platform,owner=excluded.owner,enabled=excluded.enabled,sample_rate=excluded.sample_rate,replay_sample_rate=excluded.replay_sample_rate,rules_json=excluded.rules_json,updated_at=excluded.updated_at`).bind(id,clip(input.name||id,128),clip(input.platform||'web',32),clip(input.owner||'',128),input.enabled===false?0:1,rate(input.sampleRate),rate(input.replaySampleRate),JSON.stringify(rules),now,now).run();return json({appId:id})}
 async function rotateKey(env,id){const key=`eys_${random(24)}`;await env.DB.prepare('update applications set collect_key_hash=?,updated_at=? where app_id=?').bind(await sha256(key),Date.now(),id).run();return json({appId:id,collectKey:key})}
-async function saveRelease(env,appId,release,input){await env.DB.prepare(`insert into releases(app_id,release_name,status,created_at) values(?,?,?,?) on conflict(app_id,release_name) do update set status=excluded.status`).bind(appId,release,clip(input.status||'active',32),Date.now()).run();return json({appId,release})}
+async function saveRelease(env,appId,release,input){
+  try {
+    await env.DB.prepare(`insert into releases(app_id,release_name,status,created_at) values(?,?,?,?) on conflict(app_id,release_name) do update set status=excluded.status`).bind(appId,release,clip(input?.status||'active',32),Date.now()).run();
+    return json({appId,release,status:input?.status||'active'})
+  } catch (err) {
+    console.error('[saveRelease] error:', err?.message || err)
+    return json({ error: err?.message || 'save release failed' }, 500)
+  }
+}
 async function settings(env){const row=await env.DB.prepare('select config_json from settings where id=1').first();return {...defaultSettings,...parse(row?.config_json,{}) ,retention:{...defaultSettings.retention,...parse(row?.config_json,{}).retention},alerts:{...defaultSettings.alerts,...parse(row?.config_json,{}).alerts}}}
 async function saveSettings(env,input){const existing=parse((await env.DB.prepare('select config_json from settings where id=1').first())?.config_json,{});const value={...existing,retention:{...defaultSettings.retention,...input.retention},alerts:{...defaultSettings.alerts,...input.alerts}};await env.DB.prepare(`insert into settings(id,config_json,updated_at) values(1,?,?) on conflict(id) do update set config_json=excluded.config_json,updated_at=excluded.updated_at`).bind(JSON.stringify(value),Date.now()).run();return json({retention:value.retention,alerts:value.alerts})}
 async function saveSourceMap(env,input){const appId=clip(input.appId||'default',64),release=clip(input.release||'unknown',64),file=String(input.file||input.map?.file||'app.js').split('/').at(-1);await env.DB.prepare(`insert into sourcemaps(app_id,release_name,file_name,map_json,created_at) values(?,?,?,?,?) on conflict(app_id,release_name,file_name) do update set map_json=excluded.map_json,created_at=excluded.created_at`).bind(appId,release,file,JSON.stringify(input.map),Date.now()).run();return json({appId,release,file})}
