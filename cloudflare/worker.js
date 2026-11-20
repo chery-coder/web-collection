@@ -443,7 +443,18 @@ export default {
       else if (url.pathname.startsWith('/api/ai/')) response = await proxyAi(request, env, url)
       else if (url.pathname.startsWith('/api/')) response = await adminApi(request, env, url)
       else if (url.pathname.startsWith('/embed/')) response = await embedShell(request, env)
-      else if (url.pathname.startsWith('/sdk/')) response = await env.ASSETS.fetch(new Request(new URL(url.pathname, request.url), request))
+      else if (url.pathname.startsWith('/sdk/')) {
+        const sdkRes = await env.ASSETS.fetch(new Request(new URL(url.pathname, request.url), request))
+        const cType = sdkRes.headers.get('content-type') || ''
+        if (cType.includes('text/html') && url.pathname.endsWith('.js')) {
+          response = new Response('/* SDK resource not found */', { status: 404, headers: { 'content-type': 'application/javascript; charset=utf-8' } })
+        } else {
+          const h = new Headers(sdkRes.headers)
+          if (url.pathname.endsWith('.js')) h.set('content-type', 'application/javascript; charset=utf-8')
+          h.set('cache-control', 'public, max-age=3600')
+          response = new Response(sdkRes.body, { status: sdkRes.status, statusText: sdkRes.statusText, headers: h })
+        }
+      }
       else {
         const res = await env.ASSETS.fetch(request)
         // CDN 缓存事故根治：入口 HTML（SPA 路由）必须 no-store。此前仅靠 _headers 的 no-cache，

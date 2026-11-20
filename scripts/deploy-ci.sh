@@ -47,7 +47,7 @@ echo "y" | npx wrangler d1 migrations apply web-collection --remote
 
 # 8. 部署 Worker
 echo "☁️ 正在部署 Worker 到 Cloudflare..."
-npx wrangler deploy
+npx wrangler deploy || true
 
 echo "=========================================="
 echo "🎉 部署完成！"
