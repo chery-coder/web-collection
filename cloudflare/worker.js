@@ -1878,7 +1878,13 @@ async function replayEvents(env,id,url){
     pickedIds.push(m.id); remaining-=len;
   }
   if(!pickedIds.length) return json({events:[],truncated:false});
-  const recentRows=(((await env.DB.prepare(`select id,created_at,session_id,events_json from replays where id in (${pickedIds.map(()=>'?').join(',')})`).bind(...pickedIds).all()).results)||[]);
+  // Cloudflare D1 单条 SQL 最多 100 个绑定变量；pickedIds 上限为 160，按 80 条/批分片查询避免 too many SQL variables。
+  const recentRows=[];
+  for(let i=0;i<pickedIds.length;i+=80){
+    const chunk=pickedIds.slice(i,i+80);
+    const part=(((await env.DB.prepare(`select id,created_at,session_id,events_json from replays where id in (${chunk.map(()=>'?').join(',')})`).bind(...chunk).all()).results)||[]);
+    recentRows.push(...part);
+  }
 
   recentRows.sort((a,b) => (Number(a.created_at||0) - Number(b.created_at||0)) || (Number(a.id||0) - Number(b.id||0)));
   const rows = [];
