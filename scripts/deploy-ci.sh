@@ -45,8 +45,9 @@ pnpm build:cloudflare
 echo "🗄️ 正在检查并应用 D1 数据库迁移..."
 echo "y" | npx wrangler d1 migrations apply web-collection --remote
 
-# 8. 部署 Worker
+# 8. 部署 Worker（主 Worker + AI Worker）
 echo "☁️ 正在部署 Worker 到 Cloudflare..."
+npx wrangler deploy --config cloudflare/ai-wrangler.jsonc || true
 npx wrangler deploy || true
 
 echo "=========================================="
