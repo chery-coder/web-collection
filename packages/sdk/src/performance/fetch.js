@@ -17,9 +17,12 @@ import { injectBaggage, canTrace } from '../trace/propagation.js'
  * 2026-10-15 修复：此前仅排除 endpoint（如 /api/collect），/sdk-config
  * 未被排除，导致 SDK 把自己的配置拉取当成业务请求上报。
  */
+const SDK_OWN_PATHS = ['/sdk-config', '/api/diagnostics', '/api/monitoring/sdk', '/api/spans', '/api/collect.gif', '/api/sdk-size']
+
 function isSdkOwnUrl(url, endpoint) {
   const u = String(url || '')
-  return (endpoint && u.includes(endpoint)) || u.includes('/sdk-config')
+  if (endpoint && u.includes(endpoint)) return true
+  return SDK_OWN_PATHS.some(p => u.includes(p))
 }
 
 export function setupFetchMonitor({ originalFetch, endpoint, metric, error, tracing, traceOrigins, pageTraceId, requestAllowlist = [], serverTiming, tracer }) {
