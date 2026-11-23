@@ -12,9 +12,12 @@
 import { injectBaggage, canTrace } from '../trace/propagation.js'
 
 /** 判断是否为 SDK 自身请求（上报接口 / 配置拉取），避免循环上报。 */
+const SDK_OWN_PATHS = ['/sdk-config', '/api/diagnostics', '/api/monitoring/sdk', '/api/spans', '/api/collect.gif', '/api/sdk-size']
+
 function isSdkOwnUrl(url, endpoint) {
   const u = String(url || '')
-  return (endpoint && u.includes(endpoint)) || u.includes('/sdk-config')
+  if (endpoint && u.includes(endpoint)) return true
+  return SDK_OWN_PATHS.some(p => u.includes(p))
 }
 
 export function setupXhrMonitor({ endpoint, metric, error, tracing, traceOrigins, pageTraceId, requestAllowlist = [], serverTiming, tracer }) {
