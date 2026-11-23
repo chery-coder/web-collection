@@ -232,6 +232,10 @@ function activeLabel(ts?: number | string | null): string {
 }
 
 async function loadMembers(): Promise<void> {
+  if (!accountsEnabled.value) {
+    members.value = []
+    return
+  }
   loadingMembers.value = true
   try {
     const data = await authApi<TeamMember[]>(`/api/teams/${encodeURIComponent(currentTeamId.value)}/members`)
@@ -245,7 +249,7 @@ async function loadMembers(): Promise<void> {
 }
 
 async function loadInvitations(): Promise<void> {
-  if (!canManage.value) return
+  if (!accountsEnabled.value || !canManage.value) return
   loadingInvitations.value = true
   try {
     const data = await authApi<Invitation[]>(`/api/teams/${encodeURIComponent(currentTeamId.value)}/invitations`)
@@ -259,7 +263,7 @@ async function loadInvitations(): Promise<void> {
 }
 
 async function loadAudit(): Promise<void> {
-  if (!canManage.value) return
+  if (!accountsEnabled.value || !canManage.value) return
   loadingAudit.value = true
   try {
     const data = await authApi<AuditItem[]>(`/api/teams/${encodeURIComponent(currentTeamId.value)}/audit`)
@@ -273,6 +277,7 @@ async function loadAudit(): Promise<void> {
 }
 
 async function reloadAll(): Promise<void> {
+  if (!accountsEnabled.value) return
   await loadMe()
   await Promise.all([
     loadMembers(),
@@ -450,8 +455,12 @@ onMounted(async () => {
   await loadCapabilities()
   // 访问控制统一（2026-10-14 深度测试 P1-2）：此前本页无条件强制登录，而其他管理页
   // 由路由守卫按 accounts 能力位放行，导致 accounts 关闭时行为不一致。
-  // accounts 关闭（自托管默认，无登录体系）时不再强制跳登录，与其他管理页一致。
-  if (accountsEnabled.value && !isLoggedIn.value) {
+  // accounts 关闭（自托管默认，无登录体系）时不再强制跳登录，也不再请求需登录的团队接口。
+  if (!accountsEnabled.value) {
+    ready.value = true
+    return
+  }
+  if (!isLoggedIn.value) {
     await router.replace('/login')
     return
   }
@@ -476,7 +485,7 @@ onMounted(async () => {
           <p>{{ brandName }} · 账号与权限</p>
         </div>
       </div>
-      <div class="teams-actions">
+      <div v-if="accountsEnabled" class="teams-actions">
         <el-select
           :model-value="currentTeamId"
           @change="onSwitchTeam"
@@ -502,6 +511,15 @@ onMounted(async () => {
     </header>
 
     <main class="teams-body">
+      <el-alert
+        v-if="!accountsEnabled"
+        type="info"
+        show-icon
+        :closable="false"
+        title="当前为单租户自托管模式，账号与团队体系未开启"
+        description="如需启用多团队成员管理、邀请与权限分级，请在服务端环境变量中开启 ACCOUNTS_ENABLED=1。"
+        style="margin-bottom: 16px"
+      />
       <el-tabs v-model="activeTab" class="teams-tabs" @tab-change="onTabChange">
         <el-tab-pane label="成员" name="members" />
         <el-tab-pane v-if="canManage" label="邀请" name="invitations" />
