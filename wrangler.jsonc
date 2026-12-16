@@ -7,7 +7,7 @@
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
   "routes": [
-    { "pattern": "web-collection.jingguohua.cc.cd", "custom_domain": true }
+    { "pattern": "web-collection.jingguohua.cc.cd/*", "zone_name": "jingguohua.cc.cd" }
   ],
   "assets": {
     "directory": "./apps/web/dist",
