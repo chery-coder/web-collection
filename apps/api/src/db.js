@@ -861,6 +861,22 @@ export async function ensureSchema() {
   )`)
   await run(`create index if not exists idx_sdk_size_version on sdk_size(version)`)
   await run(`create index if not exists idx_sdk_size_reported on sdk_size(reported_at)`)
+
+  // ==================== MCP 只读秘钥（mcpk_，对齐 D1 0047） ====================
+  // 明文只在创建时返回一次，库里只存 sha256；app_ids_json 用 text 与 D1 同形。
+  await run(`create table if not exists mcp_keys (
+    id varchar(64) primary key,
+    key_hash varchar(64) not null unique,
+    name varchar(128) not null,
+    team_id varchar(32),
+    app_ids_json text not null,
+    created_by varchar(64) not null,
+    created_at bigint not null,
+    expires_at bigint not null,
+    revoked_at bigint,
+    last_used_at bigint
+  )`)
+  await run(`create index if not exists idx_mcp_keys_team on mcp_keys(team_id, created_at desc)`)
 }
 
 /**

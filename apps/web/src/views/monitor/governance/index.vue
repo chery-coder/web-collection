@@ -2,7 +2,7 @@
 import { onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { deleteApplication, deleteRelease, loadGovernance, loadReleases, normalizePageResponse, pageLoading, rotateCollectKey, saveApplication, saveRelease, toList } from '../../../dashboard.js'
+import { deleteApplication, deleteRelease, loadGovernance, loadReleases, normalizePageResponse, pageLoading, rotateCollectKey, saveApplication, saveRelease, toList, listMcpKeys, createMcpKey, revokeMcpKey } from '../../../dashboard.js'
 // PRD 04 · 远程采集配置（采集治理内嵌 Tab）
 import RemoteConfigPanel from '../../../components/prd/RemoteConfigPanel.vue'
 import OverflowTip from '../../../components/OverflowTip.vue'
@@ -117,32 +117,69 @@ async function resetKey(row) {
   }
 }
 
-// ---- MCP 接入（调用时采集秘钥）----
-// MCP 客户端使用本应用的「采集秘钥」作为 Authorization: Bearer 鉴权，无需任何额外配置。
-// 端点为独立的 MCP worker（web-collection-mcp），鉴权后仅能访问该应用数据（按 app_id 锁定）。
+// ---- MCP 只读秘钥（mcpk_）----
+// 一个秘钥绑定一组应用、只读可过期可吊销；采集秘钥今后只能上报（过渡期后不能读数据）。
 const MCP_ENDPOINT = 'https://web-collection-mcp.jingguohua.cc.cd/mcp'
+const mcpKeys = ref([])
+const mcpKeysLoading = ref(false)
+const mcpKeysError = ref('')
 const mcpDialog = ref(false)
-const mcpAppId = ref('')
-const mcpCollectKey = ref('')
+const mcpForm = reactive({ name: '', appIds: [], expiresInDays: 90 })
+const newMcpKey = ref('')
+async function loadMcpKeys() {
+  mcpKeysLoading.value = true
+  mcpKeysError.value = ''
+  try {
+    mcpKeys.value = toList((await listMcpKeys()).items)
+  } catch (error) {
+    mcpKeys.value = []
+    mcpKeysError.value = error.message || 'MCP 秘钥加载失败（需团队 owner/管理员登录，或账号体系关闭时用 ADMIN_API_KEY）'
+  } finally {
+    mcpKeysLoading.value = false
+  }
+}
 function openMcp(row) {
-  mcpAppId.value = row.app_id || row.appId || ''
-  mcpCollectKey.value = ''
+  const appId = row?.app_id || row?.appId || ''
+  Object.assign(mcpForm, { name: appId ? `${appId} 只读秘钥` : '', appIds: appId ? [appId] : [], expiresInDays: 90 })
+  newMcpKey.value = ''
   mcpDialog.value = true
 }
-async function resetAndFillKey() {
-  if (!mcpAppId.value) return
+async function submitMcpKey() {
+  if (!mcpForm.name.trim()) return ElMessage.warning('请填写秘钥名称')
+  if (!mcpForm.appIds.length) return ElMessage.warning('至少勾选一个应用')
   try {
-    mcpCollectKey.value = (await rotateCollectKey(mcpAppId.value)).collectKey
-    ElMessage.success('已生成新采集秘钥并填入')
+    const created = await createMcpKey({
+      name: mcpForm.name.trim(),
+      appIds: [...mcpForm.appIds],
+      expiresInDays: Number(mcpForm.expiresInDays) || 90
+    })
+    newMcpKey.value = created.key
+    ElMessage.success('MCP 只读秘钥已生成（仅显示一次）')
+    await loadMcpKeys()
   } catch (error) {
-    ElMessage.error(error.message || '采集密钥生成失败')
+    ElMessage.error(error.message || 'MCP 秘钥生成失败')
+  }
+}
+async function removeMcpKey(row) {
+  const confirmed = await ElMessageBox.confirm(
+    `确定吊销 MCP 秘钥「${row.name}」吗？吊销立即生效，使用该秘钥的 MCP 连接将无法再读数据。`,
+    '吊销 MCP 秘钥',
+    { type: 'warning', confirmButtonText: '确认吊销', cancelButtonText: '取消' }
+  ).then(() => true).catch(() => false)
+  if (!confirmed) return
+  try {
+    await revokeMcpKey(row.id)
+    ElMessage.success('MCP 秘钥已吊销')
+    await loadMcpKeys()
+  } catch (error) {
+    ElMessage.error(error.message || '吊销失败')
   }
 }
 const mcpConfigJson = () => JSON.stringify({
   mcpServers: {
     'web-collection': {
       url: MCP_ENDPOINT,
-      headers: { Authorization: `Bearer ${mcpCollectKey.value || '<采集秘钥>'}` },
+      headers: { Authorization: `Bearer ${newMcpKey.value || 'mcpk_<生成后填入>'}` },
     },
   },
 }, null, 2)
@@ -153,6 +190,11 @@ async function copyMcpConfig() {
   } catch {
     ElMessage.error('复制失败')
   }
+}
+function mcpKeyStatus(row) {
+  if (row.revokedAt) return { label: '已吊销', type: 'info' }
+  if (Number(row.expiresAt) <= Date.now()) return { label: '已过期', type: 'danger' }
+  return { label: '有效', type: 'success' }
 }
 
 async function openReleases(row) {
@@ -228,6 +270,7 @@ const route = useRoute()
 
 onMounted(async () => {
   await load()
+  loadMcpKeys()
   if (route.query.action === 'create') {
     editApp()
   }
@@ -257,6 +300,22 @@ onMounted(async () => {
 
       </el-tab-pane>
 
+      <el-tab-pane label="MCP 只读秘钥" name="mcp-keys">
+        <el-card shadow="never" class="section panel">
+          <template #header><div class="panel-head"><b>MCP 只读秘钥（mcpk_）</b><el-button type="primary" @click="openMcp()">生成秘钥</el-button></div></template>
+          <el-alert type="info" :closable="false" show-icon title="一个秘钥绑定一组应用，只读、可过期、可吊销；采集秘钥今后只能上报数据，不能再用来读数据。" style="margin-bottom:12px" />
+          <el-alert v-if="mcpKeysError" class="table-error" type="error" :title="mcpKeysError" show-icon :closable="false"><template #default><el-button link type="primary" @click="loadMcpKeys">重试</el-button></template></el-alert>
+          <el-table :data="mcpKeys" border v-loading="mcpKeysLoading" empty-text="暂无 MCP 秘钥" style="width: 100%">
+            <el-table-column label="名称" min-width="150" class-name="nowrap-cell"><template #default="{ row }"><OverflowTip :text="row.name" /></template></el-table-column>
+            <el-table-column label="绑定应用" min-width="200"><template #default="{ row }">{{ (row.appIds || []).join(', ') }}</template></el-table-column>
+            <el-table-column label="状态" width="88" class-name="no-ellipsis"><template #default="{ row }"><el-tag :type="mcpKeyStatus(row).type">{{ mcpKeyStatus(row).label }}</el-tag></template></el-table-column>
+            <el-table-column label="到期时间" width="180" class-name="time-cell"><template #default="{ row }">{{ formatDate(row.expiresAt) }}</template></el-table-column>
+            <el-table-column label="最近使用" width="180" class-name="time-cell"><template #default="{ row }">{{ row.lastUsedAt ? formatDate(row.lastUsedAt) : '从未使用' }}</template></el-table-column>
+            <el-table-column label="操作" class-name="action-cell" width="90" fixed="right"><template #default="{ row }"><el-button link type="danger" :disabled="!!row.revokedAt" @click="removeMcpKey(row)">吊销</el-button></template></el-table-column>
+          </el-table>
+        </el-card>
+      </el-tab-pane>
+
       <el-tab-pane label="采集配置" name="remote-config">
         <RemoteConfigPanel :applications="applicationOptions" />
       </el-tab-pane>
@@ -281,22 +340,30 @@ onMounted(async () => {
 
     <el-dialog v-model="mcpDialog" width="min(720px, 94vw)">
       <template #header>
-        <div class="mcp-dialog-title">MCP 接入（调用时采集秘钥）<el-tooltip content="MCP 客户端直接用本应用的「采集秘钥」作为 Authorization: Bearer 鉴权，无需任何额外配置；鉴权后仅能访问该应用数据。" placement="top"><el-icon class="help-icon"><QuestionFilled /></el-icon></el-tooltip></div>
+        <div class="mcp-dialog-title">生成 MCP 只读秘钥<el-tooltip content="秘钥绑定勾选的应用，只读、可过期、可吊销；明文仅生成时显示一次。" placement="top"><el-icon class="help-icon"><QuestionFilled /></el-icon></el-tooltip></div>
       </template>
-      <div style="margin:12px 0">应用 App ID：<code>{{ mcpAppId }}</code></div>
       <el-form label-width="96px">
-        <el-form-item label="采集秘钥">
-          <el-input v-model="mcpCollectKey" placeholder="粘贴本应用采集秘钥，或点右侧按钮重置并填入" style="max-width:420px" />
-          <el-button style="margin-left:8px" @click="resetAndFillKey">重置并填入</el-button>
+        <el-form-item label="秘钥名称"><el-input v-model="mcpForm.name" placeholder="例如 workspace 只读秘钥" style="max-width:420px" /></el-form-item>
+        <el-form-item label="绑定应用">
+          <el-checkbox-group v-model="mcpForm.appIds">
+            <el-checkbox v-for="app in applicationOptions" :key="app.app_id" :value="app.app_id">{{ app.name }}（{{ app.app_id }}）</el-checkbox>
+          </el-checkbox-group>
         </el-form-item>
+        <el-form-item label="有效期(天)"><el-input-number v-model="mcpForm.expiresInDays" :min="1" :max="365" /></el-form-item>
       </el-form>
-      <el-divider>Claude Desktop / Cursor MCP 配置</el-divider>
-      <pre class="code-block">{{ mcpConfigJson() }}</pre>
-      <el-button type="primary" style="margin-top: 12px" @click="copyMcpConfig">复制配置</el-button>
+      <el-button type="primary" @click="submitMcpKey">生成秘钥</el-button>
+      <template v-if="newMcpKey">
+        <el-alert type="warning" title="该秘钥仅显示一次，请立即复制配置到 MCP 客户端。" :closable="false" style="margin-top:12px" />
+        <el-input :model-value="newMcpKey" readonly style="margin-top:12px" />
+        <el-divider>Claude Desktop / Cursor MCP 配置</el-divider>
+        <pre class="code-block">{{ mcpConfigJson() }}</pre>
+        <el-button type="primary" style="margin-top: 12px" @click="copyMcpConfig">复制配置</el-button>
+      </template>
       <el-divider>端点信息</el-divider>
       <div style="line-height:1.9">
         <div>URL：<code>{{ MCP_ENDPOINT }}</code></div>
-        <div>Header：<code>Authorization: Bearer &lt;采集秘钥&gt;</code></div>
+        <div>Header：<code>Authorization: Bearer mcpk_…</code></div>
+        <div>多应用查询时带 <code>appId</code> 参数，可先用 <code>list_apps</code> 工具查看绑定应用。</div>
       </div>
     </el-dialog>
 

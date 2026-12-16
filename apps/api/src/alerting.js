@@ -10,18 +10,23 @@ import {
   verifyQStash
 } from '../../../packages/alerting.js'
 import { all, run, scalar } from './db.js'
+import { filterChannelsForMcp } from '../../../packages/mcp-keys.js'
 
 const masterKey = () => process.env.ALERT_SECRET_MASTER_KEY || ''
 const qstashToken = () => process.env.QSTASH_TOKEN || ''
 const publicBaseUrl = () => process.env.ALERT_PUBLIC_BASE_URL || process.env.PUBLIC_BASE_URL || ''
 
-export async function listAlertChannels(filters = {}) {
+export async function listAlertChannels(filters = {}, auth = null) {
   const { page, pageSize } = pageOf(filters)
-  const [items, total] = await Promise.all([
-    all('select * from alert_channels order by updated_at desc limit ? offset ?', [pageSize, (page - 1) * pageSize]),
-    scalar('select count(*) count from alert_channels')
-  ])
-  return { items: items.map(publicChannel), total, page, pageSize }
+  const rows = await all('select * from alert_channels order by updated_at desc')
+  let items = rows.map(publicChannel)
+  // 带 appId 时只返回绑定该应用 + 全局渠道（REST 模式按应用过滤，P1）；
+  // MCP 秘钥/采集秘钥读另裁剪全局与绑定渠道的地址类配置。
+  const appId = String(filters.appId || '')
+  if (appId) items = items.filter(ch => !ch.appIds?.length || ch.appIds.includes(appId))
+  if (appId && ['mcp_key', 'collect_key'].includes(auth?.via)) items = filterChannelsForMcp(items, appId)
+  const total = items.length
+  return { items: items.slice((page - 1) * pageSize, page * pageSize), total, page, pageSize }
 }
 
 export async function saveAlertChannel(id, input) {

@@ -13,6 +13,7 @@ export const ROLE_MATRIX = {
   viewData: ['admin', 'member', 'viewer'],
   configureAlerts: ['admin', 'member'],
   manageApplications: ['admin'],
+  manageMcpKeys: ['admin'],        // MCP 只读秘钥创建/吊销（owner 恒允许）
   manageMembers: ['admin'],
   changeMemberRole: ['admin'],      // owner 变更由「不可改 Owner」约束单独控制
   viewAudit: ['admin'],

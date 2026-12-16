@@ -76,7 +76,7 @@ function maskPhoneLocal(value = '') {
   return String(value).replace(/^(\d{3})\d{4}(\d{4})$/, '$1****$2')
 }
 
-const TRIM_KEYS = new Set(['ip', 'userId', 'user_phone'])
+const TRIM_KEYS = new Set(['ip', 'userId', 'user_id', 'userPhone', 'user_phone'])
 const MAX_DEPTH = 6
 
 /**

@@ -7,6 +7,7 @@
 import { createHash } from 'node:crypto'
 import { all } from './db.js'
 import { createMcpNodeHandler } from '../../mcp/dist/index.js'
+import { verifyMcpKeyApps } from './services/mcp-key-service.js'
 
 function hashKey(key) {
   return createHash('sha256').update(String(key || '')).digest('hex')
@@ -21,27 +22,23 @@ function hashKey(key) {
 export function createMcpRouter({ port = 8787 } = {}) {
   const handler = createMcpNodeHandler({
     getBackendUrl: () => process.env.BACKEND_BASE_URL || `http://127.0.0.1:${port}`,
-    verifyCollectKey: async (collectKey) => {
-      const key = String(collectKey || '').trim()
-      if (!key) return null
-      const keyHash = hashKey(key)
-
-      // 1) 优先按 SHA-256(collectKey) 匹配 applications.collect_key_hash
-      const rows = await all('select app_id, enabled, collect_key_hash from applications where collect_key_hash = ? limit 1', [keyHash])
-      if (rows.length > 0) {
-        return { appId: rows[0].app_id, enabled: rows[0].enabled !== false }
-      }
-
-      // 2) 容错兜底：若直接使用 app_id 作为 token（且该 app 未设置 collect_key_hash）
-      const fallbackRows = await all('select app_id, enabled, collect_key_hash from applications where app_id = ? limit 1', [key])
-      if (fallbackRows.length > 0) {
-        const row = fallbackRows[0]
-        if (!row.collect_key_hash) {
-          return { appId: row.app_id, enabled: row.enabled !== false }
+    // 阶段2：mcpk_ 只读秘钥校验，返回绑定应用列表
+    verifyMcpKey: async (mcpKey) => verifyMcpKeyApps(mcpKey),
+    // 阶段1：逗号拼接多个采集秘钥逐个校验，返回应用列表；任一无效整体拒绝（null）
+    verifyCollectKey: async (collectKeys) => {
+      const keys = (Array.isArray(collectKeys) ? collectKeys : [collectKeys])
+        .map(k => String(k || '').trim()).filter(Boolean)
+      if (!keys.length || keys.length > 10) return null
+      const apps = []
+      for (const key of keys) {
+        const rows = await all('select app_id, name, enabled from applications where collect_key_hash = ? limit 1', [hashKey(key)])
+        if (!rows.length) return null
+        const row = rows[0]
+        if (!apps.some(a => a.appId === row.app_id)) {
+          apps.push({ appId: row.app_id, name: row.name, enabled: row.enabled !== false && row.enabled !== 0 })
         }
       }
-
-      return null
+      return apps
     }
   })
 

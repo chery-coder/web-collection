@@ -1,5 +1,6 @@
 import type { D1Database } from '@cloudflare/workers-types'
 import type { DataSource, ListParams, PagedResult } from './datasource.js'
+import { filterChannelsForApp, resolveAppId, trimL2, type VerifiedApp } from '../lib/auth.js'
 
 // ============================================================================
 // 直连 D1 实现（Plan B 扩展点）。绕过后端 worker，直接查询 web-collection D1。
@@ -139,7 +140,9 @@ function publicChannel(r: Record<string, unknown>) {
 export class D1DataSource implements DataSource {
   readonly kind = 'd1'
 
-  constructor(private readonly db: D1Database, private readonly defaultAppId: string) {}
+  constructor(private readonly db: D1Database, private readonly apps: VerifiedApp[]) {}
+
+  private appId(p: ListParams): string { return resolveAppId(this.apps, p.appId) }
 
   private async paged(
     query: string, countQuery: string, values: unknown[], p: ListParams,
@@ -148,71 +151,72 @@ export class D1DataSource implements DataSource {
     const { page, pageSize, offset } = paginate(p)
     const rows = await this.db.prepare(`${query} limit ? offset ?`).bind(...values, pageSize, offset).all() as { results?: Record<string, unknown>[] }
     const totalRow = await this.db.prepare(countQuery).bind(...values).first() as { count?: number } | null
-    const items = (rows.results || []).map(map ?? ((r) => r))
+    const items = trimL2((rows.results || []).map(map ?? ((r) => r)))
     return { items: items as PagedResult['items'], total: Number(totalRow?.count || 0), page, pageSize }
   }
 
   listEvents(p: ListParams): Promise<PagedResult> {
-    const { where, values } = eventFilters(p, undefined, undefined, undefined, this.defaultAppId)
+    const { where, values } = eventFilters(p, undefined, undefined, undefined, this.appId(p))
     return this.paged(`select * from events ${where} order by ts desc`, `select count(*) count from events ${where}`, values, p, mapEvent)
   }
 
   listLogs(p: ListParams): Promise<PagedResult> {
-    const { where, values } = eventFilters(p, 'log', undefined, undefined, this.defaultAppId)
+    const { where, values } = eventFilters(p, 'log', undefined, undefined, this.appId(p))
     return this.paged(`select * from events ${where} order by ts desc`, `select count(*) count from events ${where}`, values, p, mapEvent)
   }
 
   listIssues(p: ListParams): Promise<PagedResult> {
-    const { where, values } = issueFilters(p, this.defaultAppId)
+    const { where, values } = issueFilters(p, this.appId(p))
     return this.paged(`select * from issues ${where} order by last_seen desc`, `select count(*) count from issues ${where}`, values, p, mapIssue)
   }
 
   listReplays(p: ListParams): Promise<PagedResult> {
-    const { where, values } = replayFilters(p, this.defaultAppId)
+    const { where, values } = replayFilters(p, this.appId(p))
     const q = `select session_id replayId,session_id,max(user_id) userId,max(user_name) userName,max(user_phone) userPhone,min(created_at) firstSeen,max(created_at) lastSeen,max(url) url,max(release_name) release,max(end_reason) endReason,max(user_agent) userAgent,count(*) eventCount from replays ${where} group by app_id,session_id order by lastSeen desc`
     const c = `select count(*) count from (select 1 from replays ${where} group by app_id,session_id)`
     return this.paged(q, c, values, p, (r) => ({ ...r, userPhone: maskPhone(r.userPhone as string) }))
   }
 
   listAlerts(p: ListParams): Promise<PagedResult> {
-    const { where, values } = alertFilters(p, this.defaultAppId)
+    const { where, values } = alertFilters(p, this.appId(p))
     return this.paged(`select * from alert_history ${where} order by created_at desc`, `select count(*) count from alert_history ${where}`, values, p, mapAlert)
   }
 
   async listAlertChannels(p: ListParams): Promise<unknown> {
     const { page, pageSize, offset } = paginate(p)
-    const appId = this.defaultAppId
+    const appId = this.appId(p)
     // 仅返回与本应用绑定（app_ids_json 含本 app_id）或全局（null/空）的告警渠道，避免跨应用暴露。
     const rows = await this.db.prepare(
-      `select * from alert_channels where (? = '' or app_ids_json is null or exists (select 1 from json_each(app_ids_json) where json_each.value = ?)) order by updated_at desc limit ? offset ?`,
+      `select * from alert_channels where (? = '' or app_ids_json is null or app_ids_json = '[]' or exists (select 1 from json_each(app_ids_json) where json_each.value = ?)) order by updated_at desc limit ? offset ?`,
     ).bind(appId, appId, pageSize, offset).all() as { results?: Record<string, unknown>[] }
     const totalRow = await this.db.prepare(
-      `select count(*) count from alert_channels where (? = '' or app_ids_json is null or exists (select 1 from json_each(app_ids_json) where json_each.value = ?))`,
+      `select count(*) count from alert_channels where (? = '' or app_ids_json is null or app_ids_json = '[]' or exists (select 1 from json_each(app_ids_json) where json_each.value = ?))`,
     ).bind(appId, appId).first() as { count?: number } | null
-    return { items: (rows.results || []).map(publicChannel), total: Number(totalRow?.count || 0), page, pageSize }
+    const items = filterChannelsForApp((rows.results || []).map(publicChannel), appId)
+    return { items, total: items.length, page, pageSize }
   }
 
   async listTraces(p: ListParams): Promise<unknown> {
-    const { where, values } = eventFilters(p, undefined, ["trace_id<>''"], undefined, this.defaultAppId)
+    const { where, values } = eventFilters(p, undefined, ["trace_id<>''"], undefined, this.appId(p))
     const { page, pageSize, offset } = paginate(p)
     const rows = await this.db.prepare(`select trace_id,min(ts) started_at,max(ts) ended_at,count(*) span_count,sum(case when type='error' or json_extract(props_json,'$.status')>=400 then 1 else 0 end) error_count,max(app_id) app_id,max(release_name) release_name,max(url) url from events ${where} group by trace_id order by started_at desc limit ? offset ?`).bind(...values, pageSize, offset).all() as { results?: Record<string, unknown>[] }
     const totalRow = await this.db.prepare(`select count(*) count from (select 1 from events ${where} group by trace_id)`).bind(...values).first() as { count?: number } | null
-    return { items: (rows.results || []).map((r) => ({ ...r, duration: (r.ended_at as number) - (r.started_at as number) })), total: Number(totalRow?.count || 0), page, pageSize }
+    return trimL2({ items: (rows.results || []).map((r) => ({ ...r, duration: (r.ended_at as number) - (r.started_at as number) })), total: Number(totalRow?.count || 0), page, pageSize })
   }
 
   async getAnalyticsLive(p: ListParams): Promise<unknown> {
     const since = Date.now() - 300000
-    const { where, values } = eventFilters(p, undefined, ['ts>=?'], [since], this.defaultAppId)
+    const { where, values } = eventFilters(p, undefined, ['ts>=?'], [since], this.appId(p))
     const row = await this.db.prepare(`select count(distinct session_id) sessions,count(distinct coalesce(nullif(user_id,''),device_id)) users,count(*) events from events ${where}`).bind(...values).first() as Record<string, unknown> | null
     return { since, ...(row || {}) }
   }
 
   async getSummary(p: ListParams): Promise<unknown> {
-    const { where, values } = eventFilters(p, undefined, undefined, undefined, this.defaultAppId)
+    const { where, values } = eventFilters(p, undefined, undefined, undefined, this.appId(p))
     const [totalRow, byTypeRows, issueRow] = await Promise.all([
       this.db.prepare(`select count(*) total,max(ts) last_seen from events ${where}`).bind(...values).first() as Promise<Record<string, unknown> | null>,
       this.db.prepare(`select type,count(*) count from events ${where} group by type`).bind(...values).all() as Promise<{ results?: Record<string, unknown>[] }>,
-      this.db.prepare(`select count(*) issue_count from issues ${issueFilters(p, this.defaultAppId).where || 'where 1=1'}`).bind(...issueFilters(p, this.defaultAppId).values).first() as Promise<Record<string, unknown> | null>,
+      this.db.prepare(`select count(*) issue_count from issues ${issueFilters(p, this.appId(p)).where || 'where 1=1'}`).bind(...issueFilters(p, this.appId(p)).values).first() as Promise<Record<string, unknown> | null>,
     ])
     const byType: Record<string, number> = {}
     for (const r of byTypeRows.results || []) byType[String(r.type)] = Number(r.count)
@@ -225,15 +229,15 @@ export class D1DataSource implements DataSource {
   }
 
   async getAnalyticsSessions(p: ListParams): Promise<unknown> {
-    const { where, values } = eventFilters(p, undefined, ["session_id<>''"], undefined, this.defaultAppId)
+    const { where, values } = eventFilters(p, undefined, ["session_id<>''"], undefined, this.appId(p))
     const { page, pageSize, offset } = paginate(p)
     const rows = await this.db.prepare(`select session_id,max(user_id) user_id,max(user_name) user_name,max(device_id) device_id,min(ts) started_at,max(ts) ended_at,count(*) event_count,sum(case when type='error' then 1 else 0 end) error_count,group_concat(distinct path) paths from events ${where} group by session_id order by ended_at desc limit ? offset ?`).bind(...values, pageSize, offset).all() as { results?: Record<string, unknown>[] }
     const totalRow = await this.db.prepare(`select count(*) count from (select 1 from events ${where} group by session_id)`).bind(...values).first() as { count?: number } | null
-    return { items: (rows.results || []).map((r) => ({ ...r, duration: (r.ended_at as number) - (r.started_at as number), paths: String(r.paths || '').split(',').filter(Boolean) })), total: Number(totalRow?.count || 0), page, pageSize }
+    return trimL2({ items: (rows.results || []).map((r) => ({ ...r, duration: (r.ended_at as number) - (r.started_at as number), paths: String(r.paths || '').split(',').filter(Boolean) })), total: Number(totalRow?.count || 0), page, pageSize })
   }
 
   async getAnalyticsPaths(p: ListParams): Promise<unknown> {
-    const { where, values } = eventFilters(p, 'behavior', [`name in ('pv','pushState','replaceState','popstate','hashchange')`], undefined, this.defaultAppId)
+    const { where, values } = eventFilters(p, 'behavior', [`name in ('pv','pushState','replaceState','popstate','hashchange')`], undefined, this.appId(p))
     const rows = await this.db.prepare(`select session_id,path,ts,user_id,user_name from events ${where} order by session_id,ts limit 20000`).bind(...values).all() as { results?: Record<string, unknown>[] }
     const grouped = new Map<string, Record<string, unknown>[]>()
     for (const e of rows.results || []) {
@@ -249,14 +253,14 @@ export class D1DataSource implements DataSource {
       existing.count++
       const userId = String(events[0]?.user_id || '').trim()
       const userName = String(events[0]?.user_name || '')
-      if (userId && !existing.users.find((u) => u.id === userId)) existing.users.push({ id: userId, name: userName || userId })
+      if (userId && !existing.users.find((u) => u.id === userId)) existing.users.push({ id: String(trimL2({ userId }).userId), name: userName || '用户' })
       counts[value] = existing
     }
     return Object.values(counts).sort((a, b) => b.count - a.count).slice(0, 50)
   }
 
   async getAnalyticsClickPaths(p: ListParams): Promise<unknown> {
-    const { where, values } = eventFilters(p, 'behavior', ["name='click'"], undefined, this.defaultAppId)
+    const { where, values } = eventFilters(p, 'behavior', ["name='click'"], undefined, this.appId(p))
     const rows = await this.db.prepare(`select session_id,ts,path,props_json from events ${where} order by session_id,ts limit 20000`).bind(...values).all() as { results?: Record<string, unknown>[] }
     const grouped = new Map<string, Record<string, unknown>[]>()
     for (const e of rows.results || []) {
@@ -291,7 +295,7 @@ export class D1DataSource implements DataSource {
   }
 
   async getAnalyticsHeatmap(p: ListParams): Promise<unknown> {
-    const { where, values } = eventFilters(p, undefined, ["type='behavior'", "name in ('click','scroll')"], undefined, this.defaultAppId)
+    const { where, values } = eventFilters(p, undefined, ["type='behavior'", "name in ('click','scroll')"], undefined, this.appId(p))
     const rows = await this.db.prepare(`select ts,name,props_json,path,url from events ${where} order by ts desc limit 50000`).bind(...values).all() as { results?: Record<string, unknown>[] }
     const clickPoints: Record<string, unknown>[] = []
     const scrollAggregate = new Map<string, { path: string; count: number; totalDepth: number; maxDepth: number; scrollEvents: number }>()

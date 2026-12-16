@@ -362,6 +362,15 @@ export async function saveApplication(app) {
 export async function deleteApplication(appId) { return api(`/api/applications/${encodeURIComponent(appId)}`, { method: 'DELETE' }) }
 export async function rotateCollectKey(appId) { return api(`/api/applications/${encodeURIComponent(appId)}/collect-key`, { method: 'POST' }) }
 
+// MCP 只读秘钥（mcpk_）：明文只在创建响应返回一次
+export async function listMcpKeys() { return api('/api/mcp-keys') }
+export async function createMcpKey(payload) {
+  return api('/api/mcp-keys', {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload)
+  })
+}
+export async function revokeMcpKey(id) { return api(`/api/mcp-keys/${encodeURIComponent(id)}`, { method: 'DELETE' }) }
+
 export async function loadReleases(appId, page = 1, pageSize = 10) {
   return api(`/api/applications/${encodeURIComponent(appId)}/releases?page=${page}&pageSize=${pageSize}`)
 }

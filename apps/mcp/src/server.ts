@@ -10,17 +10,20 @@ export function buildServer(cfg: McpConfig): McpServer {
     kind: cfg.dataSourceKind,
     baseUrl: cfg.backendBaseUrl,
     apiKey: cfg.apiKey,
+    collectKeys: cfg.collectKeys,
+    authKind: cfg.authKind,
     db: cfg.db,
+    apps: cfg.apps,
     defaultAppId: cfg.defaultAppId,
   })
   const server = new McpServer({
     name: 'web-collection-mcp',
     version: '0.1.0',
   })
-  // 既有 12 个工具：行为完全不变。
-  registerTools(server, ds)
+  // 数据工具 + list_apps（多应用路由）。
+  registerTools(server, ds, { apps: cfg.apps, authKind: cfg.authKind })
   // C3 技能模板库：注册 list_skill_templates / run_skill_template 两个 MCP 工具，
   // 通过既有工具编排对外暴露「诊断/报告」能力，供第三方 Agent 调用。
-  registerSkillTools(server, ds, createSkillRegistry())
+  registerSkillTools(server, ds, createSkillRegistry(), cfg.authKind)
   return server
 }

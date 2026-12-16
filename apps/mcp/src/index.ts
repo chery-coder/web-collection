@@ -1,6 +1,7 @@
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
 import { buildServer } from './server.js'
-import { getConfig, type McpConfig, type McpEnv } from './lib/config.js'
+import { getConfig, scopedConfig, type McpEnv } from './lib/config.js'
+import { isMcpKey, parseBearerToken, parseCollectKeys, type VerifiedApp } from './lib/auth.js'
 import type { D1Database } from '@cloudflare/workers-types'
 
 const CORS_HEADERS: Record<string, string> = {
@@ -27,34 +28,74 @@ export default {
       return jsonError(404, 'Not Found. MCP endpoint is at /mcp')
     }
 
-    // 3) 调用时采集秘钥鉴权（call-time collect key）：
-    //    客户端在 Authorization: Bearer 中携带目标应用的采集秘钥（collectKey）。
-    //    MCP 服务端用同一个生产 D1 库校验 sha256(collectKey) == applications.collect_key_hash，
-    //    解析出 app_id 并「锁定」：本次请求及数据源只能访问该应用数据。
-    //    天然多应用隔离，且凭证与 SDK 写入同源——部署 MCP 时不再需要任何密钥 / Actions Secrets。
+    // 3) 调用时秘钥鉴权：Bearer 携带采集秘钥（逗号拼接多个、最多 10 个，逐个校验）
+    //    或 mcpk_ 只读秘钥（阶段2）。校验通过的应用列表锁定本次请求的数据范围；
+    //    多应用时工具查询必须带 appId（见 lib/auth.ts resolveAppId）。
     const bearer = parseBearerToken(request.headers.get('authorization'))
     if (!bearer) {
-      return jsonError(401, 'Unauthorized: missing bearer token (app collect key)')
+      return jsonError(401, 'Unauthorized: missing bearer token (collect key or mcpk_ read-only key)')
     }
-
-    // 解析并锁定 app_id。D1 绑定缺失时无法锁定隔离，直接拒绝，避免跨应用泄漏。
     if (!cfg.db) {
       return jsonError(503, 'Service Unavailable: MCP requires D1 binding to resolve app')
     }
-    const keyHash = await sha256Hex(bearer)
-    const app = await cfg.db
-      .prepare('SELECT app_id, enabled FROM applications WHERE collect_key_hash = ? LIMIT 1')
-      .bind(keyHash)
-      .first<{ app_id: string; enabled: number }>()
-    if (!app) {
-      return jsonError(401, 'Unauthorized: invalid collect key')
+    // mcpk_ 只读秘钥：查 mcp_keys 校验有效性，应用列表来自 app_ids_json；
+    // 后端 REST 仍会用 x-mcp-key 二次校验范围（d1 直连模式靠此处 + 数据源路由）。
+    if (isMcpKey(bearer)) {
+      const keyHash = await sha256Hex(bearer)
+      const row = await cfg.db
+        .prepare('SELECT id, team_id, app_ids_json, expires_at, revoked_at, last_used_at FROM mcp_keys WHERE key_hash = ? LIMIT 1')
+        .bind(keyHash)
+        .first<{ id: string; team_id: string | null; app_ids_json: string; expires_at: number; revoked_at: number | null; last_used_at: number | null }>()
+        .catch(() => null)
+      const now = Date.now()
+      if (!row || row.revoked_at || Number(row.expires_at) <= now) {
+        return jsonError(401, 'Unauthorized: invalid, expired or revoked mcpk_ key')
+      }
+      let appIds: string[] = []
+      try { appIds = JSON.parse(row.app_ids_json || '[]') } catch { appIds = [] }
+      const apps: VerifiedApp[] = []
+      for (const appId of appIds) {
+        const app = await cfg.db
+          .prepare('SELECT app_id, name, enabled FROM applications WHERE app_id = ? LIMIT 1')
+          .bind(appId)
+          .first<{ app_id: string; name: string; enabled: number }>()
+        if (app) apps.push({ appId: app.app_id, name: app.name, enabled: !!app.enabled })
+      }
+      if (!apps.length) return jsonError(403, 'Forbidden: mcpk_ key has no accessible applications')
+      const disabled = apps.find((a) => !a.enabled)
+      if (disabled && apps.length === 1) return jsonError(403, `Forbidden: application ${disabled.appId} is disabled`)
+      if (!row.last_used_at || now - Number(row.last_used_at) >= 3600 * 1000) {
+        await cfg.db.prepare('UPDATE mcp_keys SET last_used_at = ? WHERE id = ? AND (last_used_at IS NULL OR last_used_at < ?)')
+          .bind(now, row.id, now - 3600 * 1000).run().catch(() => {})
+      }
+      const scopedCfg = scopedConfig(cfg, { kind: 'mcpk', apps: apps.filter((a) => a.enabled), apiKey: bearer })
+      return handleMcp(request, scopedCfg)
     }
-    if (!app.enabled) {
-      return jsonError(403, 'Forbidden: application is disabled')
+    const keys = parseCollectKeys(bearer)
+    if (!keys) {
+      return jsonError(401, 'Unauthorized: too many collect keys (max 10)')
     }
-    // 请求级作用域：数据源强制只访问解析出的 app_id（忽略客户端传入的 appId）。
-    const scopedCfg: McpConfig = { ...cfg, apiKey: bearer, defaultAppId: app.app_id }
+    const apps: VerifiedApp[] = []
+    const collectKeys: Record<string, string> = {}
+    for (const key of keys) {
+      const keyHash = await sha256Hex(key)
+      const app = await cfg.db
+        .prepare('SELECT app_id, name, enabled FROM applications WHERE collect_key_hash = ? LIMIT 1')
+        .bind(keyHash)
+        .first<{ app_id: string; name: string; enabled: number }>()
+      if (!app) return jsonError(401, 'Unauthorized: invalid collect key')
+      if (!app.enabled) return jsonError(403, `Forbidden: application ${app.app_id} is disabled`)
+      if (!apps.some((a) => a.appId === app.app_id)) {
+        apps.push({ appId: app.app_id, name: app.name, enabled: true })
+        collectKeys[app.app_id] = key
+      }
+    }
+    const scopedCfg = scopedConfig(cfg, { kind: 'collect', apps, collectKeys })
+    return handleMcp(request, scopedCfg)
+  },
+}
 
+async function handleMcp(request: Request, scopedCfg: ReturnType<typeof scopedConfig>): Promise<Response> {
     // 4) 无状态模式：每次请求新建 transport + server（契合 Workers 冷启动，无 session 状态）
     //    注意：无状态模式必须 enableJsonResponse: true，否则 transport 默认走 SSE 流，
     //    POST initialize 响应不会以 JSON 返回、连接一直挂起，客户端 streamableHttp 握手 60s 超时
@@ -77,16 +118,6 @@ export default {
     const headers = new Headers(response.headers)
     for (const [k, v] of Object.entries(CORS_HEADERS)) headers.set(k, v)
     return new Response(response.body, { status: response.status, headers })
-  },
-}
-
-// 安全解析 Bearer token：缺头 / 非 Bearer 方案 / 大小写不敏感方案均返回 null（不抛异常）。
-// 此前用 `auth?.toLowerCase().startsWith('bearer ')` 在 auth 为 null 时会因
-// `undefined.startsWith` 抛 TypeError，导致无 Authorization 头的请求 500 而非 401。
-function parseBearerToken(auth: string | null): string | null {
-  if (!auth) return null
-  const m = /^bearer\s+(.+)$/i.exec(auth.trim())
-  return m ? m[1].trim() : null
 }
 
 // sha256 十六进制摘要（与 cloudflare/worker.js 中采集秘钥的存储方式一致：

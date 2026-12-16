@@ -7,6 +7,8 @@ import { missingMetricDailyDays, writeMetricDailyStats } from '../packages/ai/ba
 import { createD1Adapter } from '../packages/ai/db-adapter.js'
 import { DEFAULT_COLLECT_CONFIG, diffConfigs, resolveCollectConfig, sanitizeCollectConfigInput } from '../packages/collect-config.js'
 import { applyAccessLevel, normalizeLevel } from '../packages/access-level.js'
+import { requiresAuthPath } from '../packages/public-paths.js'
+import { MCP_READ_PATHS, validateMcpReadRequest, normalizeMcpKeyInput, shouldTouchLastUsed, publicMcpKey, filterChannelsForMcp } from '../packages/mcp-keys.js'
 // D2：认证加密原语与 RBAC 真相源直接复用共享包（与 Node 同源，不复制逻辑）
 import { hashPassword, verifyPassword, signJwt, verifyJwt, randomToken, sha256Hex } from '../packages/auth-crypto.js'
 import { isRole, defaultLevelForRole, hasPermission, checkRoleChange, checkLevelChange } from '../packages/rbac.js'
@@ -433,12 +435,12 @@ export default {
       // BUG-002 修复：统一双端点契约——/health 的 ingestion 字段与 /api/monitoring/ingestion
       // 此前一个嵌套一个扁平，前端需双路径兼容。现统一为 { ingestion: {...} } 信封
       //（数据同源 ingestionMonitorSnapshot，与 /health.ingestion 完全同构）。
-      else if (url.pathname === '/api/monitoring/ingestion') response = json({ ingestion: await ingestionMonitorSnapshot(env) })
-      else if (url.pathname === '/api/diagnostics') response = await diagnostics(request, env, url)
+      else if (url.pathname === '/api/monitoring/ingestion') response = await strictReadGate(request, env) || json({ ingestion: await ingestionMonitorSnapshot(env) })
+      else if (url.pathname === '/api/diagnostics') response = await diagnosticsGate(request, env, url) || await diagnostics(request, env, url)
       else if (url.pathname === '/api/monitoring/sdk' && request.method === 'POST') response = await reportSdkMonitoring(request, env)
-      else if (url.pathname === '/api/monitoring/sdk') response = await getSdkMonitoring(env, url)
-      else if (url.pathname === '/api/sdk-size' && request.method === 'POST') response = await reportSdkSize(request, env)
-      else if (url.pathname === '/api/sdk-size') response = await getSdkSize(env, url)
+      else if (url.pathname === '/api/monitoring/sdk') response = await strictReadGate(request, env) || await getSdkMonitoring(env, url)
+      else if (url.pathname === '/api/sdk-size' && request.method === 'POST') response = await sdkSizeGate(request, env) || await reportSdkSize(request, env)
+      else if (url.pathname === '/api/sdk-size') response = await strictReadGate(request, env) || await getSdkSize(env, url)
       else if (url.pathname.startsWith('/api/dashboards/shared/')) response = await publicDashboard(request, env, url)
       else if (url.pathname.startsWith('/api/ai/')) response = await proxyAi(request, env, url)
       else if (url.pathname.startsWith('/api/')) response = await adminApi(request, env, url)
@@ -1159,15 +1161,96 @@ async function proxyAi(request, env, url) {
   return new Response(res.body, res)
 }
 
+/**
+ * 管理 API 入口：先处理 MCP 只读秘钥（x-mcp-key）与过渡期采集秘钥读（x-app-key），
+ * 其余走登录会话/ADMIN_API_KEY。秘钥读在后端校验应用范围，不只靠 MCP 层。
+ */
 async function adminApi(request, env, url) {
+  const mcpKey = request.headers.get('x-mcp-key') || ''
+  if (mcpKey) return mcpKeyRead(request, env, url, mcpKey)
+  const collectKey = request.headers.get('x-app-key') || ''
+  if (collectKey && !request.headers.get('authorization') &&
+      request.method === 'GET' && MCP_READ_PATHS.includes(url.pathname)) {
+    return collectKeyRead(request, env, url, collectKey)
+  }
+  return adminApiInner(request, env, url)
+}
+
+/** query 中 appId/app_id 的全部出现值（双参数也算两次，防绕过） */
+function appIdValuesOf(url) {
+  return [...url.searchParams.getAll('appId'), ...url.searchParams.getAll('app_id')]
+}
+
+/** 秘钥读响应统一后处理：告警渠道过滤 + L2 裁剪（+ 采集秘钥弃用头） */
+async function mcpReadResponse(response, path, appId, deprecated) {
+  const headers = {}
+  if (deprecated) headers['x-mcp-deprecation'] = 'collect-key-read; migrate to mcpk_ read-only key'
+  if (!response.ok) return response
+  let data
+  try { data = await response.clone().json() } catch { return response }
+  if (path === '/api/alert-channels' && Array.isArray(data?.items)) {
+    data = { ...data, items: filterChannelsForMcp(data.items, appId) }
+    data.total = data.items.length
+  }
+  return json(applyAccessLevel(data, 'L2'), response.status, headers)
+}
+
+/** x-mcp-key 鉴权：秘钥有效 401 → 方法/名单/appId 范围 403 → L2 裁剪 */
+async function mcpKeyRead(request, env, url, presented) {
+  let row
+  try {
+    row = await q1(env, 'select * from mcp_keys where key_hash=?', [sha256Hex(presented)])
+  } catch {
+    return json({ error: 'MCP 秘钥表未迁移（请先执行 0047_mcp_keys.sql）' }, 503)
+  }
+  const now = Date.now()
+  if (!row || row.revoked_at || Number(row.expires_at) <= now) {
+    return json({ error: 'MCP 秘钥无效、已过期或已吊销' }, 401)
+  }
+  let appIds = []
+  try { appIds = JSON.parse(row.app_ids_json || '[]') } catch { appIds = [] }
+  const verdict = validateMcpReadRequest({
+    method: request.method, path: url.pathname, appIdValues: appIdValuesOf(url), appIds
+  })
+  if (!verdict.ok) return json({ error: verdict.error }, verdict.status)
+  if (shouldTouchLastUsed(row.last_used_at, now)) {
+    await env.DB.prepare('update mcp_keys set last_used_at=? where id=? and (last_used_at is null or last_used_at<?)')
+      .bind(now, row.id, now - 3600 * 1000).run().catch(() => {})
+  }
+  const auth = {
+    userId: `mcpk:${row.id}`, email: null, teamId: row.team_id || null,
+    role: null, level: 'L2', via: 'mcp_key', sessionId: null, appIds
+  }
+  const response = await adminApiInner(request, env, url, auth)
+  return mcpReadResponse(response, url.pathname, verdict.appId, false)
+}
+
+/** 过渡期采集秘钥读：单应用范围、只读名单、L2 裁剪，响应带弃用头（阶段3到期移除） */
+async function collectKeyRead(request, env, url, presented) {
+  const row = await q1(env, 'select app_id,name,enabled,team_id from applications where collect_key_hash=?', [sha256Hex(presented)]).catch(() => null)
+  if (!row) return adminApiInner(request, env, url)
+  if (!row.enabled) return json({ error: '应用已停用' }, 403)
+  const verdict = validateMcpReadRequest({
+    method: request.method, path: url.pathname, appIdValues: appIdValuesOf(url), appIds: [row.app_id]
+  })
+  if (!verdict.ok) return json({ error: verdict.error }, verdict.status)
+  const auth = {
+    userId: `collect:${row.app_id}`, email: null, teamId: row.team_id || null,
+    role: null, level: 'L2', via: 'collect_key', sessionId: null, appIds: [row.app_id]
+  }
+  const response = await adminApiInner(request, env, url, auth)
+  return mcpReadResponse(response, url.pathname, verdict.appId, true)
+}
+
+async function adminApiInner(request, env, url, authOverride = null) {
   const path = url.pathname
   // D2 · 身份解析（FR-9）：accounts=false 时恒为 null（存量零破坏）；
   // Bearer JWT → 会话校验 → 成员角色/等级；x-api-key → 虚拟主体 system（owner/L4）。
-  const auth = await resolveAuth(request, env)
-  // 内部租户作用域只来自已校验会话，不接受客户端 query 伪造。
-  url.__teamId = auth?.via === 'session' && auth.teamId ? auth.teamId : ''
-  // 严格模式（ACCOUNTS_ENFORCE=1）：受控管理接口未登录 → 401（公开前缀豁免，对齐 Node AUTH_PUBLIC_PREFIXES）
-  if (!auth && accountsEnabled(env) && accountsEnforced(env) && requiresAuthPath(path)) return json({ error: '未登录或会话已失效' }, 401)
+  const auth = authOverride || await resolveAuth(request, env)
+  // 内部租户作用域只来自已校验身份（会话/mcpk/采集秘钥），不接受客户端 query 伪造。
+  url.__teamId = ['session', 'mcp_key', 'collect_key'].includes(auth?.via) && auth.teamId ? auth.teamId : ''
+  // 严格模式（ACCOUNTS_ENFORCE=1）：受控管理接口未登录 → 401（公开路径精确豁免，见 packages/public-paths.js）
+  if (!auth && accountsEnabled(env) && accountsEnforced(env) && requiresAuthPath(request.method, path)) return json({ error: '未登录或会话已失效' }, 401)
   const appPathMatch = /^\/api\/applications\/([^/]+)/.exec(path)
   if (appPathMatch && auth?.via === 'session' && auth.teamId) {
     const appId = decodeURIComponent(appPathMatch[1])
@@ -1175,6 +1258,9 @@ async function adminApi(request, env, url) {
     if (!app) return json({ error: '应用不存在' }, 404)
     if (app.team_id !== auth.teamId) return json({ error: '无权访问该应用（跨团队）' }, 403)
   }
+  if (path === '/api/mcp-keys' && request.method === 'POST') return mcpKeyCreate(request, env, auth)
+  if (path === '/api/mcp-keys' && request.method === 'GET') return mcpKeyList(request, env, auth)
+  if (/^\/api\/mcp-keys\/[^/]+$/.test(path) && request.method === 'DELETE') return mcpKeyRevoke(request, env, auth, decodeURIComponent(path.split('/').at(-1)))
   if (path === '/api/capabilities') return json(buildCapabilities(WORKER_CAPABILITIES, { accounts: accountsEnabled(env), slo: sloEnabledW(env), synthetic: env.SYNTHETIC_ENABLED === '1', dsr: env.DSR_ENABLED === '1', experiments: env.EXPERIMENTS_ENABLED === '1', metering: env.METERING_ENABLED === '1', whiteLabel: env.WHITE_LABEL_ENABLED === '1' }))
   // ==================== D3 · 用量计量（PRD 15；METERING_ENABLED 门禁） ====================
   // BUG-011 修复：此前 /api/metering/* 落到 404，而 PRD 15 §验收承诺能力未开启时统一 503+文案。
@@ -1188,7 +1274,7 @@ async function adminApi(request, env, url) {
   if (path === '/api/brand' && request.method === 'GET') return brandGetW(env)
   if (path === '/api/brand' && request.method === 'PUT') return brandPutW(request, env, auth)
   if (path === '/api/brand/reset' && request.method === 'POST') return brandResetW(request, env, auth)
-  if (path === '/api/spans' && request.method === 'POST') return recordSpans(env, await request.json())
+  if (path === '/api/spans' && request.method === 'POST') { const denied = await spansKeyGate(request, env); if (denied) return denied; return recordSpans(env, await request.json()) }
   if (path === '/api/internal/alerts/deliver' && request.method === 'POST') return consumeAlertDelivery(request, env)
   if (path === '/api/events') return pagedEvents(env, url)
   if (path === '/api/logs') return pagedEvents(env, url, 'log')
@@ -1228,7 +1314,7 @@ async function adminApi(request, env, url) {
   if (path === '/api/settings') return request.method === 'PUT' ? saveSettings(env, await request.json()) : json(await settings(env))
   if (path === '/api/alerts') return alertList(env, url)
   if (/^\/api\/alerts\/\d+$/.test(path) && request.method === 'PATCH') return alertPatch(env, Number(path.split('/').at(-1)), await request.json())
-  if (path === '/api/alert-channels' && request.method === 'GET') return alertChannelList(env, url)
+  if (path === '/api/alert-channels' && request.method === 'GET') return alertChannelList(env, url, auth)
   if (path === '/api/alert-channels' && request.method === 'POST') return saveAlertChannel(env, null, await request.json())
   if (/^\/api\/alert-channels\/\d+$/.test(path) && request.method === 'PUT') return saveAlertChannel(env, Number(path.split('/').at(-1)), await request.json())
   if (/^\/api\/alert-channels\/\d+$/.test(path) && request.method === 'DELETE') return removeAlertChannel(env, Number(path.split('/').at(-1)))
@@ -1798,15 +1884,22 @@ async function replayList(env,url){
 }
 async function alertList(env,url){
   const page=Math.max(1,Number(url.searchParams.get('page')||1)),pageSize=Math.max(1,Math.min(100,Number(url.searchParams.get('pageSize')||10)))
+  // 按 appId/团队过滤（此前零过滤，MCP 秘钥能看到其他应用告警）
+  const conds=[],vals=[]
+  const appId=url.searchParams.get('appId')||''
+  if(appId){conds.push('a.app_id=?');vals.push(appId)}
+  if(url.__teamId){conds.push('a.app_id in (select app_id from applications where team_id=?)');vals.push(url.__teamId)}
+  const where=conds.length?`where ${conds.join(' and ')}`:''
   const rows=await env.DB.prepare(`select a.*,
     (select count(*) from alert_deliveries d where d.alert_id=a.id) delivery_total,
     (select count(*) from alert_deliveries d where d.alert_id=a.id and d.status='sent') delivery_sent,
     (select count(*) from alert_deliveries d where d.alert_id=a.id and d.status in ('failed','dead')) delivery_failed,
     (select count(*) from alert_deliveries d where d.alert_id=a.id and d.status in ('pending','sending')) delivery_pending
-    from alert_history a order by created_at desc limit ? offset ?`).bind(pageSize,(page-1)*pageSize).all()
-  const total=await env.DB.prepare('select count(*) count from alert_history').first()
+    from alert_history a ${where} order by created_at desc limit ? offset ?`).bind(...vals,pageSize,(page-1)*pageSize).all()
+  const total=await env.DB.prepare(`select count(*) count from alert_history a ${where}`).bind(...vals).first()
   return json({items:rows.results.map(mapAlert),total:Number(total.count),page,pageSize})
 }
+
 async function alertPatch(env,id,input){
   const now=Date.now(),sets=['status=?'],vals=[clip(input.status||'acknowledged',32)]
   if(input.status==='resolved'){sets.push('resolved_at=?');vals.push(now)}
@@ -2146,10 +2239,46 @@ function jwtSecretOf(env) {
 
 /** 免鉴权前缀（采集/健康/公开端点 + D2 公开端点，对齐 Node auth-middleware AUTH_PUBLIC_PREFIXES）
  *  /api/brand：PRD 16 D6 公开端点（登录页未登录也需读取白标，GET only；PUT/reset 在处理器内自行把关）。 */
-const AUTH_PUBLIC_PREFIXES = ['/api/collect', '/api/auth/login', '/api/auth/register', '/api/auth/refresh', '/api/dashboards/shared/', '/api/capabilities', '/api/invitations/', '/api/brand']
-function requiresAuthPath(path) {
-  if (!path.startsWith('/api/')) return false
-  return !AUTH_PUBLIC_PREFIXES.some(prefix => path.startsWith(prefix))
+// 免登录判定见 packages/public-paths.js（方法+精确路径，阶段0止血：
+// 旧前缀匹配会让 /api/collect 连带放行 /api/collect-config 写接口）。
+// 顶层 SDK/诊断端点不经 adminApi，严格模式门禁在下方 gate 函数里单独把关。
+async function strictAuthOrNull(request, env) {
+  if (!accountsEnabled(env) || !accountsEnforced(env)) return null
+  const auth = await resolveAuth(request, env).catch(() => null)
+  return auth ? null : json({ error: '未登录或会话已失效' }, 401)
+}
+/** 管理后台读端点（自监控聚合/体积/入库健康）：严格模式需登录会话或 ADMIN_API_KEY */
+async function strictReadGate(request, env) { return strictAuthOrNull(request, env) }
+/** diagnostics：SDK 轮询带 x-app-key、后台带会话；严格模式二者居其一（应用未设秘钥时同 collect 口径放行） */
+async function diagnosticsGate(request, env, url) {
+  if (!accountsEnabled(env) || !accountsEnforced(env)) return null
+  const auth = await resolveAuth(request, env).catch(() => null)
+  if (auth) return null
+  const appId = clip(url.searchParams.get('appId') || 'default', 64)
+  return await collectKeyOkForApp(env, appId, request.headers.get('x-app-key') || '')
+    ? null : json({ error: '未登录或采集秘钥无效' }, 401)
+}
+/** sdk-size 上报：配了 CI_REPORT_TOKEN 由处理器校验；严格模式未配 token 时需登录，防止匿名污染 */
+async function sdkSizeGate(request, env) {
+  if (env.CI_REPORT_TOKEN) return null
+  return strictAuthOrNull(request, env)
+}
+/** spans 上报：免登录但校验采集秘钥。带了秘钥必须匹配某个应用；严格模式不带秘钥拒绝 */
+async function spansKeyGate(request, env) {
+  const key = request.headers.get('x-app-key') || ''
+  if (key) return await collectKeyMatchesAnyApp(env, key) ? null : json({ error: '采集秘钥无效' }, 401)
+  if (accountsEnabled(env) && accountsEnforced(env)) return json({ error: '缺少采集秘钥（x-app-key）' }, 401)
+  return null
+}
+/** 应用采集秘钥校验（同 collect 口径：应用不存在/未设 hash 放行，设了必须匹配） */
+async function collectKeyOkForApp(env, appId, key) {
+  const app = await env.DB.prepare('select collect_key_hash from applications where app_id=?').bind(appId).first().catch(() => null)
+  if (!app?.collect_key_hash) return true
+  return safeEqualHex(await sha256(key || ''), app.collect_key_hash)
+}
+async function collectKeyMatchesAnyApp(env, key) {
+  const row = await env.DB.prepare('select app_id from applications where collect_key_hash=? limit 1').bind(await sha256(key || '')).first().catch(() => null)
+  return Boolean(row)
 }
 
 // 登录失败限流：5 次 / 15 分钟 / 邮箱+IP（FR-16）。Worker 单 isolate 内存实现：
@@ -2264,6 +2393,106 @@ async function writeTeamAuditW(env, { teamId, actorUserId, actorEmail, action, t
   } catch { /* 审计失败不阻塞业务响应 */ }
 }
 
+/**
+ * MCP 只读秘钥管理权限：
+ * - 账号体系开启：团队 owner/管理员（manageMcpKeys）或 ADMIN_API_KEY 虚拟主体；
+ * - 账号体系关闭：只接受 ADMIN_API_KEY（x-api-key），匿名一律拒绝。
+ * 返回 { teamId|null, actorUserId, actorEmail } 或错误 Response。
+ */
+function mcpKeyActor(request, env, auth) {
+  if (auth?.via === 'api_key') return { teamId: null, actorUserId: 'system', actorEmail: null }
+  if (auth?.via === 'session') {
+    if (!auth.teamId) return json({ error: '当前账号未加入团队，无法管理 MCP 秘钥' }, 403)
+    if (!hasPermission(auth.role, 'manageMcpKeys')) return json({ error: '仅团队 owner/管理员可管理 MCP 秘钥' }, 403)
+    return { teamId: auth.teamId, actorUserId: auth.userId, actorEmail: auth.email }
+  }
+  if (!accountsEnabled(env)) {
+    const adminKey = request.headers.get('x-api-key') || ''
+    const expected = env.ADMIN_API_KEY || ''
+    if (expected && adminKey && env.ALLOW_ADMIN_API_KEY !== 'false' &&
+        safeEqualHex(sha256Hex(adminKey), sha256Hex(expected))) {
+      return { teamId: null, actorUserId: 'system', actorEmail: null }
+    }
+    return json({ error: '账号体系未开启时，MCP 秘钥管理只接受 ADMIN_API_KEY' }, 401)
+  }
+  return json({ error: '未登录或会话已失效' }, 401)
+}
+
+async function mcpKeyCreate(request, env, auth) {
+  const actor = mcpKeyActor(request, env, auth)
+  if (actor instanceof Response) return actor
+  let input
+  try { input = normalizeMcpKeyInput(await request.json()) }
+  catch (err) { return json({ error: err.message }, err.statusCode || 400) }
+  const placeholders = input.appIds.map(() => '?').join(',')
+  const apps = await qm(env, `select app_id,team_id from applications where app_id in (${placeholders})`, input.appIds)
+  if (apps.length !== input.appIds.length) {
+    const found = new Set(apps.map(a => a.app_id))
+    return json({ error: `应用不存在：${input.appIds.filter(id => !found.has(id)).join(', ')}` }, 400)
+  }
+  let teamId = actor.teamId
+  if (actor.teamId) {
+    // 逐个检查 appIds 属于当前团队（未归属应用也拒绝，先在团队设置里归属）
+    if (apps.some(a => a.team_id !== actor.teamId)) {
+      return json({ error: '不能为其他团队的应用创建 MCP 秘钥' }, 403)
+    }
+  } else {
+    const teams = [...new Set(apps.map(a => a.team_id).filter(Boolean))]
+    teamId = teams.length === 1 ? teams[0] : null
+  }
+  const now = Date.now()
+  const id = randomToken(16)
+  const plain = `mcpk_${randomToken(32)}`
+  const expiresAt = now + input.expiresInDays * 86400000
+  try {
+    await env.DB.prepare(`insert into mcp_keys(id,key_hash,name,team_id,app_ids_json,created_by,created_at,expires_at,revoked_at,last_used_at)
+      values(?,?,?,?,?,?,?,?,null,null)`)
+      .bind(id, sha256Hex(plain), input.name, teamId, JSON.stringify(input.appIds), actor.actorUserId, now, expiresAt).run()
+  } catch {
+    return json({ error: 'MCP 秘钥表未迁移（请先执行 0047_mcp_keys.sql）' }, 503)
+  }
+  await writeTeamAuditW(env, {
+    teamId, actorUserId: actor.actorUserId, actorEmail: actor.actorEmail,
+    action: 'mcp_key_create', targetType: 'mcp_key', targetId: id,
+    detail: { name: input.name, appIds: input.appIds, expiresInDays: input.expiresInDays },
+    ip: request.headers.get('cf-connecting-ip') || '', userAgent: request.headers.get('user-agent') || ''
+  })
+  // 明文只返回一次
+  return json({ id, name: input.name, teamId, appIds: input.appIds, createdAt: now, expiresAt, key: plain }, 201)
+}
+
+async function mcpKeyList(request, env, auth) {
+  const actor = mcpKeyActor(request, env, auth)
+  if (actor instanceof Response) return actor
+  let rows
+  try {
+    rows = actor.teamId
+      ? await qm(env, 'select * from mcp_keys where team_id=? order by created_at desc limit 200', [actor.teamId])
+      : await qm(env, 'select * from mcp_keys order by created_at desc limit 200')
+  } catch {
+    return json({ error: 'MCP 秘钥表未迁移（请先执行 0047_mcp_keys.sql）' }, 503)
+  }
+  return json({ items: rows.map(publicMcpKey) })
+}
+
+async function mcpKeyRevoke(request, env, auth, id) {
+  const actor = mcpKeyActor(request, env, auth)
+  if (actor instanceof Response) return actor
+  const row = await q1(env, 'select * from mcp_keys where id=?', [id]).catch(() => null)
+  if (!row) return json({ error: 'MCP 秘钥不存在' }, 404)
+  if (actor.teamId && row.team_id !== actor.teamId) return json({ error: '不能吊销其他团队的 MCP 秘钥' }, 403)
+  if (!row.revoked_at) {
+    await env.DB.prepare('update mcp_keys set revoked_at=? where id=?').bind(Date.now(), id).run()
+    await writeTeamAuditW(env, {
+      teamId: row.team_id, actorUserId: actor.actorUserId, actorEmail: actor.actorEmail,
+      action: 'mcp_key_revoke', targetType: 'mcp_key', targetId: id,
+      detail: { name: row.name },
+      ip: request.headers.get('cf-connecting-ip') || '', userAgent: request.headers.get('user-agent') || ''
+    })
+  }
+  return json({ ok: true, id })
+}
+
 /** 会话创建：refreshToken 仅本次可见，库内只存 sha256 哈希（D8 可撤销） */
 async function createSessionW(env, userId, { ip, userAgent, ttlMs = SESSION_TTL_MS } = {}) {
   const id = randomToken(12), refreshToken = randomToken(32), now = Date.now()
@@ -2327,21 +2556,23 @@ async function getMemberRowW(env, teamId, userId) {
 }
 
 let _builtinAdminCheckedW = false
+// 内置管理员仅在显式配置 BOOTSTRAP_ADMIN_PASSWORD（>=12 位）时引导创建，
+// 且永不重置已有账号口令。未配置时不创建任何默认口令账号——
+// 首个 owner 走注册引导（空库首个注册恒允许）。
 async function ensureBuiltinAdminW(env) {
   if (_builtinAdminCheckedW) return
+  const bootstrapPassword = String(env.BOOTSTRAP_ADMIN_PASSWORD || '')
+  if (bootstrapPassword.length < 12) return
   _builtinAdminCheckedW = true
   try {
     const adminEmail = 'admin@example.com'
     const now = Date.now()
-    const passHash = hashPassword('123456')
     const existing = await q1(env, 'select id from users where email=?', [adminEmail])
     let userId = existing?.id
     if (!existing) {
       userId = 'u_admin'
       await env.DB.prepare("insert into users (id,email,name,password_hash,status,created_at,updated_at) values (?,?,?,?,'active',?,?)")
-        .bind(userId, adminEmail, 'admin', passHash, now, now).run()
-    } else {
-      await env.DB.prepare('update users set password_hash=?,updated_at=? where id=?').bind(passHash, now, userId).run()
+        .bind(userId, adminEmail, 'admin', hashPassword(bootstrapPassword), now, now).run()
     }
 
     let hasTeam = await q1(env, 'select id from teams where slug=?', ['default'])
@@ -3725,14 +3956,18 @@ async function alert(env,event,issue,ctx){
 }
 export function alertMessage(event,metric,threshold){const page=event.path||event.url||'-';if(event.type==='perf'){const unit=metric==='cls'?'':'ms';return`[Web Collection] ${event.appId} ${metric.toUpperCase()} ${event.value}${unit}，超过阈值 ${threshold}${unit}，页面 ${page}`}const source=NETWORK_ERROR_NAMES.includes(event.name)&&event.props?.source?`，请求 ${clip(event.props.source,160)}`:'';return`[Web Collection] ${event.appId} ${event.name||metric}: ${event.message||'未知错误'}${source}，页面 ${page}，版本 ${event.release||'-'}，Trace ${event.traceId||'-'}`}
 
-async function alertChannelList(env,url){
+async function alertChannelList(env,url,auth){
   const page=Math.max(1,Number(url.searchParams.get('page')||1)),pageSize=Math.max(1,Math.min(100,Number(url.searchParams.get('pageSize')||10)))
-  const [rows,total]=await Promise.all([
-    env.DB.prepare('select * from alert_channels order by updated_at desc limit ? offset ?').bind(pageSize,(page-1)*pageSize).all(),
-    env.DB.prepare('select count(*) count from alert_channels').first()
-  ])
-  return json({items:rows.results.map(publicChannel),total:Number(total.count),page,pageSize})
+  const rows=await env.DB.prepare('select * from alert_channels order by updated_at desc').all()
+  let items=rows.results.map(publicChannel)
+  // 带 appId 时只返回绑定该应用 + 全局渠道（REST 模式按应用过滤，P1）；
+  // MCP 秘钥另在 mcpReadResponse 里裁剪全局/绑定渠道的地址类配置。
+  const appId=url.searchParams.get('appId')||''
+  if(appId) items=items.filter(ch=>!ch.appIds?.length||ch.appIds.includes(appId))
+  const total=items.length
+  return json({items:items.slice((page-1)*pageSize,page*pageSize),total,page,pageSize})
 }
+
 
 async function saveAlertChannel(env,id,input){
   const value=normalizeChannel(input),now=Date.now(),existing=id?await env.DB.prepare('select * from alert_channels where id=?').bind(id).first():null

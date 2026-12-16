@@ -126,6 +126,13 @@ export async function authorizeCollect(appId, key) {
   return actual.length === expected.length && timingSafeEqual(Buffer.from(actual), Buffer.from(expected))
 }
 
+/** spans 等无 appId 上报的采集秘钥校验：秘钥必须匹配某个应用的 collect_key_hash */
+export async function authorizeCollectKeyAny(key) {
+  if (!key) return false
+  const rows = await all('select app_id from applications where collect_key_hash=? limit 1', [hashKey(String(key))])
+  return rows.length > 0
+}
+
 export async function passesRules(event) {
   let cached = rulesCache.get(event.appId)
   if (!cached || cached.expiresAt < Date.now()) {

@@ -746,7 +746,7 @@ export function createEys(options = {}) {
       const to = setTimeout(() => ctrl.abort(), 8000)
       const res = await fetchImpl(url, {
         method: 'GET',
-        headers: { 'x-app-key': cfg.appKey || '' },
+        headers: { 'x-app-key': cfg.collectKey || '' },
         signal: ctrl.signal
       }).catch(() => null)
       clearTimeout(to)

@@ -41,18 +41,31 @@ export function assertAccountsConfiguration() {
   if (isAccountsEnabled()) jwtSecret()
 }
 
-/** 初始化内置超管账号 (admin / 123456) */
+/**
+ * 内置管理员引导：仅在显式配置 BOOTSTRAP_ADMIN_PASSWORD（>=12 位）时创建
+ * admin@example.com 并授予默认团队 owner，且永不重置已有账号口令。
+ * 未配置时不创建任何默认口令账号，首个 owner 走注册引导。
+ * 存量定义类资源的团队回填与管理员无关，始终执行（默认团队存在时）。
+ */
 export async function ensureBuiltinAdmin() {
   try {
+    const bootstrapPassword = String(process.env.BOOTSTRAP_ADMIN_PASSWORD || '')
+    if (bootstrapPassword.length < 12) {
+      const team = await first("select id from teams where slug = 'default'")
+      if (team) {
+        await run('update dashboard_definitions set team_id = ? where team_id is null', [team.id])
+        await run('update analytics_insights set team_id = ? where team_id is null', [team.id])
+      }
+      return
+    }
     const adminEmail = 'admin@example.com'
     const now = Date.now()
     const existing = await first('select id from users where email = ?', [adminEmail])
     let userId = existing?.id
     if (!existing) {
       userId = 'u_admin'
-      const passHash = hashPassword('123456')
       await run(`insert into users (id, email, name, password_hash, status, created_at, updated_at)
-        values (?, ?, ?, ?, 'active', ?, ?)`, [userId, adminEmail, 'admin', passHash, now, now])
+        values (?, ?, ?, ?, 'active', ?, ?)`, [userId, adminEmail, 'admin', hashPassword(bootstrapPassword), now, now])
     }
 
     let hasTeam = await first('select id from teams where slug = ?', ['default'])

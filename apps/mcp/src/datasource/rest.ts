@@ -1,4 +1,5 @@
 import type { DataSource, ListParams, PagedResult } from './datasource.js'
+import { filterChannelsForApp, resolveAppId, type McpAuthKind, type VerifiedApp } from '../lib/auth.js'
 
 // query 参数名需与 cloudflare/worker.js 的 filters()/issueFilters()/replayFilters() 对应：
 // appId -> app_id, release -> release_name, userId -> user_id, sessionId -> session_id 等。
@@ -18,20 +19,24 @@ const QUERY_MAP: Array<[keyof ListParams, string]> = [
   ['pageSize', 'pageSize'],
 ]
 
+export interface RestAuthOptions {
+  apiKey: string
+  collectKeys: Record<string, string>
+  authKind: McpAuthKind
+  apps: VerifiedApp[]
+}
+
 export class RestDataSource implements DataSource {
   readonly kind = 'rest'
 
   constructor(
     private readonly baseUrl: string,
-    private readonly apiKey: string,
-    private readonly defaultAppId: string,
+    private readonly auth: RestAuthOptions,
   ) {}
 
-  private buildQuery(params: ListParams): string {
+  private buildQuery(params: ListParams, appId: string): string {
     const q = new URLSearchParams()
-    // 锁定：忽略客户端传入的 appId，强制使用鉴权解析出的应用（防止跨应用越权读取）。
-    const appId = this.defaultAppId
-    if (appId) q.set('appId', appId)
+    q.set('appId', appId)
     for (const [key, name] of QUERY_MAP) {
       const v = params[key]
       if (v !== undefined && v !== null && v !== '') q.set(name, String(v))
@@ -40,15 +45,15 @@ export class RestDataSource implements DataSource {
   }
 
   private async get<T>(path: string, params: ListParams): Promise<T> {
-    const qs = this.buildQuery(params)
+    // 多应用必须带 appId 且在授权范围内；单应用可省略（旧行为不变）
+    const appId = resolveAppId(this.auth.apps, params.appId)
+    const qs = this.buildQuery(params, appId)
     const url = `${this.baseUrl}${path}${qs ? `?${qs}` : ''}`
-    const res = await fetch(url, {
-      method: 'GET',
-      headers: {
-        'x-app-key': this.apiKey,
-        accept: 'application/json',
-      },
-    })
+    // mcpk_ 只读秘钥走 x-mcp-key（后端校验应用范围）；采集秘钥走 x-app-key（过渡期）
+    const headers: Record<string, string> = { accept: 'application/json' }
+    if (this.auth.authKind === 'mcpk') headers['x-mcp-key'] = this.auth.apiKey
+    else headers['x-app-key'] = this.auth.collectKeys[appId] || this.auth.apiKey || ''
+    const res = await fetch(url, { method: 'GET', headers })
     if (!res.ok) {
       const body = await res.text().catch(() => '')
       throw new Error(`backend ${path} returned ${res.status}: ${body.slice(0, 300)}`)
@@ -68,5 +73,14 @@ export class RestDataSource implements DataSource {
   getAnalyticsClickPaths(p: ListParams) { return this.get<unknown>('/api/analytics/click-paths', p) }
   getAnalyticsHeatmap(p: ListParams) { return this.get<unknown>('/api/analytics/heatmap', p) }
   getAnalyticsLive(p: ListParams) { return this.get<unknown>('/api/analytics/live', p) }
-  listAlertChannels(p: ListParams) { return this.get<unknown>('/api/alert-channels', p) }
+  async listAlertChannels(p: ListParams): Promise<unknown> {
+    const appId = resolveAppId(this.auth.apps, p.appId)
+    const data = await this.get<{ items?: Array<Record<string, unknown>>; total?: number; page?: number; pageSize?: number }>('/api/alert-channels', p)
+    // 后端已按应用过滤；这里再过滤一次作纵深防御（旧后端不按应用过滤时也不泄漏其他应用渠道）
+    if (data && Array.isArray(data.items)) {
+      const items = filterChannelsForApp(data.items, appId)
+      return { ...data, items, total: items.length }
+    }
+    return data
+  }
 }

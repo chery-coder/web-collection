@@ -3,11 +3,13 @@ import { z } from 'zod'
 import type { DataSource } from '../datasource/index.js'
 import type { SkillRegistry, SkillSummary } from '../skills/index.js'
 import { runSkillById } from '../skills/runner.js'
+import { COLLECT_KEY_DEPRECATION, type McpAuthKind } from '../lib/auth.js'
 
-function toResult(data: unknown) {
-  return {
-    content: [{ type: 'text' as const, text: JSON.stringify(data, null, 2) }],
-  }
+function toResult(data: unknown, authKind?: McpAuthKind) {
+  const content = [{ type: 'text' as const, text: JSON.stringify(data, null, 2) }]
+  // 阶段3过渡期：采集秘钥读取附带弃用提示
+  if (authKind === 'collect') content.push({ type: 'text' as const, text: COLLECT_KEY_DEPRECATION })
+  return { content }
 }
 
 /**
@@ -20,7 +22,7 @@ function toResult(data: unknown) {
  * 2) 复用现有 Bearer collectKey 鉴权与无状态传输，改动面最小、不引入新的攻击面；
  * 3) 结果天然落在 MCP 协议内，任何 MCP 客户端都能消费，契合「可被第三方 Agent 调用」目标。
  */
-export function registerSkillTools(server: McpServer, ds: DataSource, registry: SkillRegistry): void {
+export function registerSkillTools(server: McpServer, ds: DataSource, registry: SkillRegistry, authKind?: McpAuthKind): void {
   server.registerTool(
     'list_skill_templates',
     {
@@ -35,10 +37,10 @@ export function registerSkillTools(server: McpServer, ds: DataSource, registry: 
       if (args.id) {
         const summary = registry.summarize(args.id)
         if (!summary) return noSuchTemplate(args.id, registry)
-        return toResult(serializeSummary(summary, args.detail === true))
+        return toResult(serializeSummary(summary, args.detail === true), authKind)
       }
       const all = registry.summarizeAll().map((item) => serializeSummary(item, args.detail === true))
-      return toResult({ count: all.length, templates: all })
+      return toResult({ count: all.length, templates: all }, authKind)
     },
   )
 
@@ -56,7 +58,7 @@ export function registerSkillTools(server: McpServer, ds: DataSource, registry: 
       const result = await runSkillById(registry, ds, args.templateId, args.arguments as Record<string, unknown> | undefined)
       const failed = result.status === 'failed'
       return {
-        ...toResult(result),
+        ...toResult(result, authKind),
         isError: failed,
         structuredContent: result as unknown as Record<string, unknown>,
       }

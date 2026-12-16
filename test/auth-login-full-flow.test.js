@@ -261,16 +261,20 @@ test('4. 登录全流程 (Login, JWT & Audit Log)', async () => {
   assert.ok(auditLog)
   assert.equal(auditLog.ip, '127.0.0.1')
 
-  // 4.3 内置超管账号 admin/123456 登录测试
+  // 4.3 内置管理员仅在配置 BOOTSTRAP_ADMIN_PASSWORD 时引导创建
+  delete process.env.BOOTSTRAP_ADMIN_PASSWORD
+  await ensureBuiltinAdmin()
+  assert.equal(await first("select id from users where email = 'admin@example.com'"), null)
+  process.env.BOOTSTRAP_ADMIN_PASSWORD = 'BootstrapAdmin123'
   await ensureBuiltinAdmin()
   const adminLogin = await login(
-    { email: 'admin', password: '123456' },
+    { email: 'admin', password: 'BootstrapAdmin123' },
     { ip: '127.0.0.1', userAgent: 'test-admin' }
   )
   assert.ok(adminLogin.accessToken)
   assert.equal(adminLogin.user.email, 'admin@example.com')
 
-  // 已存在的管理员允许修改密码，后续启动初始化不得重置回 123456。
+  // 已存在的管理员允许修改密码，后续启动初始化不得重置回引导口令。
   const originalAdmin = await first("select password_hash from users where email = 'admin@example.com'")
   const changedHash = hashPassword('AdminChanged123')
   await run("update users set password_hash = ? where email = 'admin@example.com'", [changedHash])

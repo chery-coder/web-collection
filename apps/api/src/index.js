@@ -11,7 +11,7 @@ import { createReadStream, existsSync, statSync } from 'node:fs'
 import { dirname, extname, isAbsolute, join, normalize } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { getReplay, getSummary, initDatabase, listEvents, listEventsPage, listIssues, listIssuesPage, listReplays, listReplaysPage, recordEvents, resolveIssue, saveSourceMap } from './store.js'
-import { authorizeCollect, cleanupExpiredData, deleteApplication, deleteRelease, getSettings, listAlerts, listApplications, listReleases, rollupMetricDailyStats, rotateCollectKey, saveApplication, saveRelease, saveSettings, updateAlertStatus } from './governance.js'
+import { authorizeCollect, authorizeCollectKeyAny, cleanupExpiredData, deleteApplication, deleteRelease, getSettings, listAlerts, listApplications, listReleases, rollupMetricDailyStats, rotateCollectKey, saveApplication, saveRelease, saveSettings, updateAlertStatus } from './governance.js'
 import { consumeAlertDelivery, deleteAlertChannel, listAlertChannels, listAlertDeliveries, retryAlertDelivery, retryPendingDeliveries, saveAlertChannel, testAlertChannel } from './alerting.js'
 import { deleteDashboard, deleteFunnel, deleteInsight, getApiHealth, getClickPaths, getDistributedTrace, getHeatmap, getLive, getPaths, getReleaseComparison, getReleaseDetailComparison, getSessionEvents, getSessions, getTrace, getTraceTopology, listDashboards, listEventProperties, listFunnelEventNames, listFunnels, listInsights, listLogs, listTraces, queryEventInsight, queryPaths, recordSpans, runFunnel, saveDashboard, saveFunnel, saveInsight, getSharedDashboard, shareDashboard, unshareDashboard, SPANS_HARD_LIMIT } from './services/analytics-service.js'
 import { getJourneyTimeline, searchJourneySessions } from './services/journey-service.js'
@@ -26,7 +26,8 @@ import { assertAccountsConfiguration, changePassword, ensureBuiltinAdmin, getMe,
 import { listSessions, revokeSessionForUser } from './services/session-service.js'
 import { getDiagnostics, getIngestionHealth, getSdkMonitoring, getSdkSize, reportSdkMonitoring, reportSdkSize } from './services/sdk-health-service.js'
 import { acceptInvitationService, assignApplication, changeMemberLevel, changeMemberRole, createInvitation, createTeam, deleteTeam, getTeam, listInvitations, listTeamAudit, listTeamMembers, migrateMembersToDefaultTeam, removeMember, revokeInvitation, updateTeam } from './services/team-service.js'
-import { identityMiddleware, isAccountsEnabled } from './auth-middleware.js'
+import { identityMiddleware, isAccountsEnabled, isAccountsEnforced } from './auth-middleware.js'
+import { createMcpKey, listMcpKeys, revokeMcpKey } from './services/mcp-key-service.js'
 import { assertAppAccess, scopeFilters } from './tenant-scope.js'
 import { resolveCollectConfig } from '../../../packages/collect-config.js'
 import { applyAccessLevel } from '../../../packages/access-level.js'
@@ -106,6 +107,19 @@ app.use((req, res, next) => {
 // 健康检查，给部署平台和监控系统使用。
 app.get('/health', (req, res) => {
   res.json({ ok: true })
+})
+// MCP 只读秘钥管理（团队 owner/管理员；账号体系关闭时只接受 ADMIN_API_KEY）
+app.post('/api/mcp-keys', async (req, res, next) => {
+  try { res.status(201).json(await createMcpKey(req, req.auth, req.body || {})) }
+  catch (err) { const st = Number(err?.statusCode) || 500; if (st < 500) return res.status(st).json({ error: err.message }); next(err) }
+})
+app.get('/api/mcp-keys', async (req, res, next) => {
+  try { res.json(await listMcpKeys(req, req.auth)) }
+  catch (err) { const st = Number(err?.statusCode) || 500; if (st < 500) return res.status(st).json({ error: err.message }); next(err) }
+})
+app.delete('/api/mcp-keys/:id', async (req, res, next) => {
+  try { res.json(await revokeMcpKey(req, req.auth, req.params.id)) }
+  catch (err) { const st = Number(err?.statusCode) || 500; if (st < 500) return res.status(st).json({ error: err.message }); next(err) }
 })
 app.get('/api/capabilities', (req, res) => {
   // D2：accounts 为运行时开关（ACCOUNTS_ENABLED），开启才向前端暴露登录态/团队入口
@@ -263,7 +277,7 @@ app.patch('/api/alerts/:id', async (req, res, next) => {
   }
 })
 app.get('/api/alert-channels', async (req, res, next) => {
-  try { res.json(await listAlertChannels(req.query)) } catch (err) { next(err) }
+  try { res.json(await listAlertChannels(req.query, req.auth)) } catch (err) { next(err) }
 })
 app.post('/api/alert-channels', async (req, res, next) => {
   try { res.json(await saveAlertChannel(null, req.body || {})) } catch (err) { next(err) }
@@ -328,6 +342,13 @@ app.get('/api/traces/:traceId/topology', async (req, res, next) => { try { res.j
 //   - v2：Span Envelope `{ schemaVersion: 2, resource, spans: [...] }`，SDK Processor/Exporter 默认发送
 app.post('/api/spans', async (req, res, next) => {
   try {
+    // 阶段0：免登录但校验采集秘钥（SDK 已带 x-app-key）；严格模式不带秘钥拒绝
+    const spanKey = req.get('x-app-key') || ''
+    if (spanKey) {
+      if (!await authorizeCollectKeyAny(spanKey)) return res.status(401).json({ error: '采集秘钥无效' })
+    } else if (isAccountsEnabled() && isAccountsEnforced() && !req.auth) {
+      return res.status(401).json({ error: '缺少采集秘钥（x-app-key）' })
+    }
     const body = req.body
     let spans
     if (Array.isArray(body)) {
@@ -451,6 +472,10 @@ app.get('/api/monitoring/sdk', async (req, res, next) => {
 })
 app.post('/api/sdk-size', async (req, res, next) => {
   try {
+    // 配了 CI_REPORT_TOKEN 由 service 校验；严格模式未配 token 时需登录，防止匿名污染
+    if (!process.env.CI_REPORT_TOKEN && isAccountsEnabled() && isAccountsEnforced() && !req.auth) {
+      return res.status(401).json({ error: '未登录或未配置 CI_REPORT_TOKEN' })
+    }
     res.json(await reportSdkSize({ ciToken: req.headers['x-ci-token'] || '', expectToken: process.env.CI_REPORT_TOKEN || '', body: req.body }))
   } catch (e) { next(e) }
 })
@@ -568,7 +593,14 @@ app.get('/api/monitoring/ingestion', async (req, res, next) => {
   try { res.json(await getIngestionHealth()) } catch (err) { next(err) }
 })
 app.get('/api/diagnostics', async (req, res, next) => {
-  try { res.json(await getDiagnostics({ appId: req.query.appId })) } catch (err) { next(err) }
+  try {
+    // SDK 轮询带 x-app-key、后台带会话；严格模式二者居其一（应用未设秘钥时同 collect 口径）
+    if (isAccountsEnabled() && isAccountsEnforced() && !req.auth &&
+        !await authorizeCollect(String(req.query.appId || 'default').slice(0, 64), req.get('x-app-key'))) {
+      return res.status(401).json({ error: '未登录或采集秘钥无效' })
+    }
+    res.json(await getDiagnostics({ appId: req.query.appId }))
+  } catch (err) { next(err) }
 })
 
 app.get('/api/funnels', async (req, res, next) => { try { res.json(await listFunnels(scopeFilters(filters(req.query), req.auth))) } catch (err) { next(err) } })
