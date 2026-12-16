@@ -17,6 +17,7 @@ const applicationCache = new Map()
 const rulesCache = new Map()
 
 export async function ensureApplication(appId, release = 'unknown') {
+  appId = String(appId || 'default').trim() || 'default'
   const key = `${appId}\n${release}`
   if (knownVersions.has(key)) return
   const now = Date.now()

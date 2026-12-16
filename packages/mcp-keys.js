@@ -45,7 +45,7 @@ export function validateMcpReadRequest({ method, path, appIdValues, appIds }) {
   if (values.length !== 1 || !values[0]) {
     return { ok: false, status: 403, error: 'MCP 只读秘钥查询必须带且只带一个 appId' }
   }
-  if (!(appIds || []).includes(values[0])) {
+  if (!(appIds || []).map(v => String(v ?? '').trim()).includes(values[0])) {
     return { ok: false, status: 403, error: 'appId 不在该 MCP 秘钥绑定范围内' }
   }
   return { ok: true, appId: values[0] }

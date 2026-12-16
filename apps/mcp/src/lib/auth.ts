@@ -46,12 +46,12 @@ export function parseCollectKeys(bearer: string): string[] | null {
  */
 export function resolveAppId(apps: VerifiedApp[], requested?: string): string {
   if (!apps.length) throw new Error('当前秘钥未绑定任何应用')
-  if (apps.length === 1) return apps[0].appId
+  if (apps.length === 1) return apps[0].appId.trim()
   const appId = String(requested || '').trim()
   if (!appId) {
     throw new Error(`当前连接绑定了 ${apps.length} 个应用，查询必须带 appId（可选：${apps.map((a) => a.appId).join(', ')}）。可先调用 list_apps 查看。`)
   }
-  if (!apps.some((a) => a.appId === appId)) {
+  if (!apps.some((a) => a.appId.trim() === appId)) {
     throw new Error(`appId ${appId} 不在当前秘钥授权范围内（可选：${apps.map((a) => a.appId).join(', ')}）`)
   }
   return appId

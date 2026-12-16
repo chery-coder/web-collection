@@ -71,6 +71,7 @@ export async function recordEvents(inputs) {
 export async function recordEvent(input) {
   await initPromise
   const event = { id: randomUUID(), ts: Date.now(), appId: 'default', release: 'unknown', ...input }
+  event.appId = String(event.appId || 'default').trim() || 'default'
   if (event.type === 'error' && event.props?.name) event.name = event.props.name
   await ensureApplication(event.appId, event.release)
   if (!await shouldCollect(event.appId, event.type) || !await passesRules(event)) return null
