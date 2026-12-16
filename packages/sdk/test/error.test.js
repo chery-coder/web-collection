@@ -7,11 +7,16 @@ globalThis.addEventListener = (type, callback) => { listeners[type] = callback }
 
 let reported
 setupErrorMonitor({ error: (error, extra) => { reported = { error, extra } } })
-listeners.error({ target: { src: 'https://img.example.com/broken.png', tagName: 'IMG', outerHTML: '<img src="https://img.example.com/broken.png">' } })
+listeners.error({ target: { src: 'https://img.example.com/broken.png', currentSrc: 'https://img.example.com/broken.png', tagName: 'IMG', id: 'hero', className: 'banner main', getAttribute: name => name === 'src' ? '/broken.png' : null, outerHTML: '<img src="https://img.example.com/broken.png">' } })
 
 assert.equal(reported.error.message, 'https://img.example.com/broken.png')
 assert.equal(reported.extra.name, 'ResourceError')
 assert.equal(reported.extra.tag, 'IMG')
+assert.equal(reported.extra.src, '/broken.png')
+assert.equal(reported.extra.resolvedSrc, 'https://img.example.com/broken.png')
+assert.equal(reported.extra.currentSrc, 'https://img.example.com/broken.png')
+assert.equal(reported.extra.source, 'https://img.example.com/broken.png')
+assert.equal(reported.extra.elementPath, 'img#hero.banner.main')
 
 class EventSourceMock {
   static CONNECTING = 0

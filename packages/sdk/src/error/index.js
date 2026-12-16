@@ -15,7 +15,19 @@ export function setupErrorMonitor({ error, clipSize = 500 }) {
     const target = event.target
     // 资源加载失败：target 上存在 src 或 href 属性时判定为资源错误
     if (target?.src || target?.href) {
-      error(new Error(target.src || target.href), { name: 'ResourceError', tag: target.tagName, elementPath: safeElementPath(target) })
+      // props 显式带资源地址：区分空地址（src 属性为空/缺失）与真实请求失败，
+      // 也供服务端按 source 去重（domain.js 的 NETWORK_ERROR_NAMES 口径）。
+      const resolvedSrc = target.src || target.href || ''
+      error(new Error(resolvedSrc), {
+        name: 'ResourceError',
+        src: typeof target.getAttribute === 'function' ? target.getAttribute('src') : null,
+        href: typeof target.getAttribute === 'function' ? target.getAttribute('href') : null,
+        resolvedSrc,
+        currentSrc: target.currentSrc || '',
+        source: resolvedSrc,
+        tag: target.tagName,
+        elementPath: safeElementPath(target)
+      })
       return
     }
     // JS 运行时错误：附带文件名、行号、列号
