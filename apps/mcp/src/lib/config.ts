@@ -1,4 +1,4 @@
-import type { D1Database } from '@cloudflare/workers-types'
+import type { D1Database, Fetcher } from '@cloudflare/workers-types'
 import type { McpAuthKind, VerifiedApp } from './auth.js'
 
 export type { McpAuthKind, VerifiedApp }
@@ -10,6 +10,8 @@ export interface McpEnv {
   // 数据源类型："rest"（默认，包装现有 /api/*）或 "d1"（直连本 worker 的 DB 绑定）
   MCP_DATASOURCE_KIND?: string
   DB?: D1Database
+  // 服务绑定直连后端 Worker：同 zone 域名 fetch 不会触发 route（走 SaaS 源站 403），必须走绑定
+  BACKEND?: Fetcher
 }
 
 export interface McpConfig {
@@ -25,6 +27,7 @@ export interface McpConfig {
   defaultAppId: string
   dataSourceKind: 'rest' | 'd1'
   db?: D1Database
+  backendFetcher?: Fetcher
 }
 
 export function getConfig(env: McpEnv): McpConfig {
@@ -40,6 +43,7 @@ export function getConfig(env: McpEnv): McpConfig {
     defaultAppId: fallbackApp,
     dataSourceKind: env.MCP_DATASOURCE_KIND === 'd1' ? 'd1' : 'rest',
     db: env.DB,
+    backendFetcher: env.BACKEND,
   }
 }
 

@@ -20,6 +20,7 @@ const QUERY_MAP: Array<[keyof ListParams, string]> = [
 ]
 
 export interface RestAuthOptions {
+  fetcher?: { fetch: typeof fetch }
   apiKey: string
   collectKeys: Record<string, string>
   authKind: McpAuthKind
@@ -53,7 +54,9 @@ export class RestDataSource implements DataSource {
     const headers: Record<string, string> = { accept: 'application/json' }
     if (this.auth.authKind === 'mcpk') headers['x-mcp-key'] = this.auth.apiKey
     else headers['x-app-key'] = this.auth.collectKeys[appId] || this.auth.apiKey || ''
-    const res = await fetch(url, { method: 'GET', headers })
+    const res = this.auth.fetcher
+      ? await this.auth.fetcher.fetch(url, { method: 'GET', headers })
+      : await fetch(url, { method: 'GET', headers })
     if (!res.ok) {
       const body = await res.text().catch(() => '')
       throw new Error(`backend ${path} returned ${res.status}: ${body.slice(0, 300)}`)

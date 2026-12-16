@@ -11,6 +11,9 @@
   ],
   "observability": { "enabled": true },
 
+  // 服务绑定直连后端 Worker（同 zone 域名 fetch 不触发 route，会落到 SaaS 源站 403）
+  "services": [{ "binding": "BACKEND", "service": "web-collection" }],
+
   // D1 绑定：当前 Plan A（REST 包装）不依赖，但预留给未来的 D1DataSource 直连实现，
   // 实现直连时无需改 wrangler 配置即可启用。
   "d1_databases": [

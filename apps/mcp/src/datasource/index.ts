@@ -1,4 +1,4 @@
-import type { D1Database } from '@cloudflare/workers-types'
+import type { D1Database, Fetcher } from '@cloudflare/workers-types'
 import type { DataSource, ListParams, PagedResult } from './datasource.js'
 import { RestDataSource } from './rest.js'
 import { D1DataSource } from './d1.js'
@@ -16,6 +16,7 @@ export interface DataSourceOptions {
   collectKeys?: Record<string, string>
   authKind?: McpAuthKind
   db?: D1Database
+  backendFetcher?: Fetcher
   apps?: VerifiedApp[]
   defaultAppId?: string
 }
@@ -38,6 +39,7 @@ export function createDataSource(opts: DataSourceOptions): DataSource {
         collectKeys: opts.collectKeys || {},
         authKind: opts.authKind || 'collect',
         apps,
+        fetcher: opts.backendFetcher,
       })
   }
 }

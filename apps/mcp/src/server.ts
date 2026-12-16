@@ -13,6 +13,7 @@ export function buildServer(cfg: McpConfig): McpServer {
     collectKeys: cfg.collectKeys,
     authKind: cfg.authKind,
     db: cfg.db,
+    backendFetcher: cfg.backendFetcher,
     apps: cfg.apps,
     defaultAppId: cfg.defaultAppId,
   })
