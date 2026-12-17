@@ -195,17 +195,6 @@ function ingestionStatus(db) {
 }
 
 async function healthPayload(env) {
-  // 逐事件确认：同步查重，响应明确 duplicated；rejected = 输入与接受差
-  let duplicated = 0
-  const ids = events.map(e => e.eventId).filter(Boolean)
-  if (ids.length) {
-    const rows = await env.DB.prepare(`select event_id from events where app_id=? and event_id in (${ids.map(() => '?').join(',')})`).bind(appId, ...ids).all().catch(() => ({ results: [] }))
-    duplicated = (rows.results || []).length
-  }
-  const rejected = Math.max(0, inputs.length - events.length)
-  await ensureIngestBatches(env).catch(() => {})
-  await env.DB.prepare('insert or replace into ingest_batches (request_id,app_id,received,accepted,duplicated,rejected,stored,failed,status,created_at,updated_at) values (?,?,?,?,?,?,0,0,?,?,?)')
-    .bind(requestId, appId, inputs.length, events.length, duplicated, rejected, 'accepted', Date.now(), Date.now()).run().catch(() => {})
   ingestionMonitor.tick()
   const db = await dbIngestionHealth(env)
   const lastWriteTs = db.lastWriteTs
@@ -549,6 +538,17 @@ async function collect(request, env, ctx) {
     return null
   })
   if (app?.collect_key_hash && await sha256(request.headers.get('x-app-key') || '') !== app.collect_key_hash) return new Response('bad app key', { status: 401 })
+  // 逐事件确认：同步查重，响应明确 duplicated；rejected = 输入与接受差
+  let duplicated = 0
+  const ids = events.map(e => e.eventId).filter(Boolean)
+  if (ids.length) {
+    const rows = await env.DB.prepare(`select event_id from events where app_id=? and event_id in (${ids.map(() => '?').join(',')})`).bind(appId, ...ids).all().catch(() => ({ results: [] }))
+    duplicated = (rows.results || []).length
+  }
+  const rejected = Math.max(0, inputs.length - events.length)
+  await ensureIngestBatches(env).catch(() => {})
+  await env.DB.prepare('insert or replace into ingest_batches (request_id,app_id,received,accepted,duplicated,rejected,stored,failed,status,created_at,updated_at) values (?,?,?,?,?,?,0,0,?,?,?)')
+    .bind(requestId, appId, inputs.length, events.length, duplicated, rejected, 'accepted', Date.now(), Date.now()).run().catch(() => {})
   ingestionMonitor.tick()
   ingestionMonitor.received++
   ingestionMonitor.eventsAccepted += events.length
@@ -1256,7 +1256,7 @@ async function adminApiInner(request, env, url, authOverride = null) {
     const app = await q1(env, 'select app_id,team_id from applications where app_id=?', [appId.trim()])
     // 新增应用走 PUT upsert：应用尚不存在时放行创建（saveApplication 负责落库）
     if (!app && request.method !== 'PUT') return json({ error: '应用不存在' }, 404)
-    if (app.team_id !== auth.teamId) return json({ error: '无权访问该应用（跨团队）' }, 403)
+    if (app && app.team_id && app.team_id !== auth.teamId) return json({ error: '无权访问该应用（跨团队）' }, 403)
   }
   if (path === '/api/mcp-keys' && request.method === 'POST') return mcpKeyCreate(request, env, auth)
   if (path === '/api/mcp-keys' && request.method === 'GET') return mcpKeyList(request, env, auth)
