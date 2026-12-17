@@ -74,6 +74,20 @@ function collectEventAssets(event, baseHref) {
       if (change?.attributes) handleNode({ attributes: change.attributes })
     }
   }
+  // rrweb 样式对象 / style 标签文本 / CSS 规则更新（StyleSheetRule、StyleDeclaration、
+  // AdoptedStyleSheet、Font）：递归扫描 data 中所有含 url( 的字符串值
+  const scan = (obj, depth) => {
+    if (!obj || typeof obj !== 'object' || depth > 8) return
+    for (const [k, v] of Object.entries(obj)) {
+      if (typeof v === 'string' && v.includes('url(') && k !== 'src') {
+        for (const m of v.matchAll(CSS_URL_RE)) {
+          const u = m[2]
+          if (u && !u.startsWith('data:')) add(u, obj, k)
+        }
+      } else if (v && typeof v === 'object') scan(v, depth + 1)
+    }
+  }
+  if (event?.data) scan(event.data, 0)
   return found
 }
 
@@ -148,6 +162,7 @@ export function createReplayAssetInliner({ maxBytes = 1048576, budget = 8388608,
   const cache = new Map() // url -> dataURI | null（null = 已知失败，不再重试）
   let used = 0
   let inlined = 0, skipped = 0, failed = 0
+  const reasons = { not_allowlisted: 0, cors_or_network: 0, oversize: 0, budget: 0, mime: 0, html: 0 }
 
   async function resolve(url, origin) {
     if (cache.has(url)) return cache.get(url)
@@ -162,14 +177,14 @@ export function createReplayAssetInliner({ maxBytes = 1048576, budget = 8388608,
         if (res && res.ok) {
           const mime = chooseInlineMime(url, res.headers && res.headers.get && res.headers.get('content-type'))
           if (!mime) {
-            skipped++
+            skipped++; reasons.mime++
             cache.set(url, null)
             return null
           }
           const buf = await res.arrayBuffer()
           const size = buf.byteLength || 0
           if (looksLikeHtml(buf)) {
-            skipped++
+            skipped++; reasons.html++
             cache.set(url, null)
             return null
           } else if (size > 0 && size <= maxBytes && used + size <= budget) {
@@ -177,10 +192,11 @@ export function createReplayAssetInliner({ maxBytes = 1048576, budget = 8388608,
             result = `data:${mime};base64,${bufferToBase64(buf)}`
           } else if (size > 0) {
             skipped++
+            if (size > maxBytes) reasons.oversize++; else reasons.budget++
           }
-        }
-      }
-    } catch { result = null }
+        } else reasons.cors_or_network++
+      } else if (doFetch) reasons.not_allowlisted++
+    } catch { result = null; reasons.cors_or_network++ }
     if (result) inlined++
     else failed++
     cache.set(url, result)
@@ -213,7 +229,7 @@ export function createReplayAssetInliner({ maxBytes = 1048576, budget = 8388608,
       if (jobs.length) await Promise.all(jobs)
       return events
     },
-    stats: () => ({ inlined, skipped, failed, bytesBudgetUsed: used }),
+    stats: () => ({ inlined, skipped, failed, bytesBudgetUsed: used, missingReasons: { ...reasons } }),
     reset: () => { cache.clear(); used = 0; inlined = 0; skipped = 0; failed = 0 }
   }
 }

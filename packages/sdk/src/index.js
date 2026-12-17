@@ -291,6 +291,7 @@ export function createEys(options = {}) {
     environment: 'production',
     categorySampleRates: {},
     beforeSend: null,
+    replayBeforeSend: null,
     privacy: {},
     formTracking: false,
     rageClick: false,
@@ -432,7 +433,10 @@ export function createEys(options = {}) {
   // 自监控：订阅 transport 诊断事件，统计采集/交付健康度（防「采集正常但零送达」静默失败）。
   const selfMonitor = new SelfMonitor()
   // 暴露全局句柄，便于控制台自查与自诊断页读取（不污染业务命名空间）。
-  if (typeof window !== 'undefined') window.__EYS_MONITOR__ = selfMonitor
+  if (typeof window !== 'undefined') {
+    window.__EYS_MONITOR__ = selfMonitor
+    window.__webCollectionDiagnostics = { snapshot: () => ({ stats: { ...stats }, monitor: selfMonitor.snapshot(), replayAssets: replayInliner?.stats?.() || null }) }
+  }
   const originalFetch = window.fetch?.bind(window)
   /**
    * Reliable Transport v2：内存热队列 + IndexedDB 冷队列 + Fetch/Beacon 通道。
@@ -1769,6 +1773,14 @@ export function createEys(options = {}) {
     if (!events.length) return
     if (replayInliner) {
       try { await replayInliner.inline(events) } catch { /* 内联失败不阻断上报 */ }
+    }
+    // 回放发送前处理接口（可异步）：返回 false 丢弃本批，返回数组替换事件
+    if (typeof cfg.replayBeforeSend === 'function') {
+      try {
+        const out = await cfg.replayBeforeSend(events)
+        if (out === false) return
+        if (Array.isArray(out)) events.splice(0, events.length, ...out)
+      } catch { /* 回调异常不阻断上报 */ }
     }
     const segId = segmentCtx?.segmentId ?? currentReplaySessionId
     const segBaseId = segmentCtx?.baseId ?? replaySessionGroupKey
