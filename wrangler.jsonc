@@ -42,6 +42,7 @@
   "vars": {
     "EMERGENCY_SAMPLE_RATE": "1.0",
     "TIMEZONE": "Asia/Shanghai",
-    "AI_WORKER_URL": "https://web-collection-ai.jingguohua1020.workers.dev"
+    "AI_WORKER_URL": "https://web-collection-ai.jingguohua1020.workers.dev",
+    "ACCOUNTS_ENABLED": "1"
   }
 }
