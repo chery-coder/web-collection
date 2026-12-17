@@ -38,6 +38,9 @@ jobs:
             echo "skip=false" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Setup Dart (OIDC token)
+        uses: dart-lang/setup-dart@v1
+
       - name: Publish to pub.dev (OIDC)
         if: steps.pubcheck.outputs.skip != 'true'
         working-directory: packages/sdk-flutter
