@@ -6,7 +6,7 @@
  */
 export const EVENT_KEY_FIELDS = Object.freeze({
   pv: ['url'], // referrer 天然可空（直达/站内跳转），不作关键字段
-  click: ['elementType|tag'], // PC 端只有 tag、H5 两者都有，别名任一有值即完整；elementLabel 天然可空不作关键字段
+  // click 不设关键字段：PC/H5 字段集不同，且热力图点击只有坐标，elementLabel/tag 天然可空
   page_leave: ['stayTime']
 })
 
