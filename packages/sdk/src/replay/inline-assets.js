@@ -52,11 +52,13 @@ function collectEventAssets(event, baseHref) {
     if (!attrs) return
     const src = attrs.src
     if (typeof src === 'string' && src && !src.startsWith('data:')) add(src, attrs, 'src')
-    const cssText = attrs._cssText
-    if (typeof cssText === 'string' && cssText && cssText.includes('url(')) {
-      for (const m of cssText.matchAll(CSS_URL_RE)) {
-        const u = m[2]
-        if (u && !u.startsWith('data:')) add(u, attrs, '_cssText')
+    for (const key of ['_cssText', 'style']) {
+      const cssText = attrs[key]
+      if (typeof cssText === 'string' && cssText && cssText.includes('url(')) {
+        for (const m of cssText.matchAll(CSS_URL_RE)) {
+          const u = m[2]
+          if (u && !u.startsWith('data:')) add(u, attrs, key)
+        }
       }
     }
   }
@@ -64,6 +66,12 @@ function collectEventAssets(event, baseHref) {
   if (event?.type === 3 && Array.isArray(event.data?.adds)) {
     for (const add0 of event.data.adds) {
       if (add0?.node) visitNodes(add0.node, handleNode)
+    }
+  }
+  // 增量属性变更（懒加载换图、背景切换）：data.attributes[].attributes
+  if (event?.type === 3 && Array.isArray(event.data?.attributes)) {
+    for (const change of event.data.attributes) {
+      if (change?.attributes) handleNode({ attributes: change.attributes })
     }
   }
   return found
@@ -134,7 +142,8 @@ function looksLikeHtml(buffer) {
  * @param {{maxBytes?: number, budget?: number, fetchImpl?: Function, now?: Function}} [opts]
  * @returns {{inline: (events: object[]) => Promise<object[]>, stats: () => object, reset: () => void}}
  */
-export function createReplayAssetInliner({ maxBytes = 1048576, budget = 8388608, fetchImpl } = {}) {
+export function createReplayAssetInliner({ maxBytes = 1048576, budget = 8388608, fetchImpl, allowedOrigins = [] } = {}) {
+  const extraOrigins = new Set((allowedOrigins || []).map(o => { try { return new URL(o).origin } catch { return '' } }).filter(Boolean))
   const doFetch = fetchImpl || (typeof fetch === 'function' ? fetch : null)
   const cache = new Map() // url -> dataURI | null（null = 已知失败，不再重试）
   let used = 0
@@ -146,8 +155,10 @@ export function createReplayAssetInliner({ maxBytes = 1048576, budget = 8388608,
     try {
       // 仅同源：跨域资源（CDN 公网资源通常回放时可直连）读取 body 受 CORS 限制，且
       // 内联它们会显著放大体积；保持原 URL 交由回放端按需加载。
-      if (doFetch && new URL(url).origin === origin) {
-        const res = await doFetch(url)
+      const urlOrigin = new URL(url).origin
+      if (doFetch && (urlOrigin === origin || extraOrigins.has(urlOrigin))) {
+        // 跨域白名单资源匿名抓取，绝不带业务 Cookie/鉴权
+        const res = await doFetch(url, urlOrigin === origin ? undefined : { credentials: 'omit', mode: 'cors' })
         if (res && res.ok) {
           const mime = chooseInlineMime(url, res.headers && res.headers.get && res.headers.get('content-type'))
           if (!mime) {
@@ -192,8 +203,8 @@ export function createReplayAssetInliner({ maxBytes = 1048576, budget = 8388608,
             if (!dataUri) return
             for (const { holder, key, raw } of holders) {
               if (key === 'src') holder.src = dataUri
-              else if (key === '_cssText') {
-                holder._cssText = holder._cssText.split(raw).join(dataUri)
+              else if (typeof holder[key] === 'string') {
+                holder[key] = holder[key].split(raw).join(dataUri)
               }
             }
           })())

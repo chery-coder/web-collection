@@ -282,6 +282,8 @@ export function createEys(options = {}) {
     // 单资源内联上限（超过则保留原 URL）与单会话累计预算（超过后本次页面加载不再内联）。
     replayInlineAssetsMaxBytes: 1048576,
     replayInlineAssetsBudget: 8388608,
+    // 跨域公开资源内联白名单（origin 列表，匿名 CORS 抓取，不带 Cookie）
+    replayInlineAssetsOrigins: [],
     whiteScreenSelector: '#app > *',
     whiteScreenTimeout: 5000,
     enabled: true,
@@ -996,7 +998,8 @@ export function createEys(options = {}) {
       if (cfg.replayInlineAssets) {
         replayInliner = createReplayAssetInliner({
           maxBytes: cfg.replayInlineAssetsMaxBytes,
-          budget: cfg.replayInlineAssetsBudget
+          budget: cfg.replayInlineAssetsBudget,
+          allowedOrigins: cfg.replayInlineAssetsOrigins
         })
       }
     })

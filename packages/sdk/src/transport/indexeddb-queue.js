@@ -65,7 +65,16 @@ export class IndexedDBQueue {
         const store = tx.objectStore(this.storeName)
         let result
         Promise.resolve(fn(store))
-          .then((r) => { result = r })
+          .then((r) => {
+            // store.getAll() 等返回 IDBRequest 而非结果：等请求成功后取 request.result
+            if (r && typeof r === 'object' && 'result' in r && 'onsuccess' in r) {
+              return new Promise((res, rej) => {
+                r.onsuccess = () => res(r.result)
+                r.onerror = () => rej(r.error || new Error('idb request error'))
+              }).then((v) => { result = v })
+            }
+            result = r
+          })
           .catch(reject)
         tx.oncomplete = () => resolve(result)
         tx.onerror = () => reject(tx.error || new Error('tx error'))
