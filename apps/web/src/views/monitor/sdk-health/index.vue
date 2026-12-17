@@ -26,7 +26,7 @@ const store = useFilterStore()
 /** 与 worker /api/diagnostics 保持一致的健康判定阈值。 */
 const STALE_WARN_MS = 5 * 60 * 1000
 const STALE_CRITICAL_MS = 15 * 60 * 1000
-const INGESTION_POLL_MS = 30000
+const INGESTION_POLL_MS = 60000
 
 const loading = ref(false)
 const sdkRows = ref([])

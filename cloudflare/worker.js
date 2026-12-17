@@ -1420,7 +1420,7 @@ async function adminApiInner(request, env, url, authOverride = null) {
   // PRD 01 用户链路（注意顺序：names 先于 :name 通配）
   if (path === '/api/journey/sessions') return cachedHeavyReadW('journey-sessions', env, url, auth, () => journeySessions(env, url, auth), { freshMs: 30 * 60 * 1000 })
   if (path === '/api/journey/timeline') return journeyTimeline(env, url, auth)
-  if (path === '/api/events/dictionary') return dictionaryList(env, url)
+  if (path === '/api/events/dictionary') return cachedHeavyReadW('events-dictionary', env, url, auth, () => dictionaryList(env, url), { freshMs: 10 * 60 * 1000 })
   if (path === '/api/events/dictionary/names') return dictionaryNames(env, url)
   const dictName = /^\/api\/events\/dictionary\/([^/]+)$/.exec(path)
   if (dictName && request.method === 'PUT') return dictionaryRegister(env, decodeURIComponent(dictName[1]), await request.json())
