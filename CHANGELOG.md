@@ -11,6 +11,15 @@ AIGC:
 
 # Changelog
 
+## [0.8.8] - 2026-12-17
+
+### 新增
+
+- **回放资源递归发现**：内联器扫描 rrweb 事件中所有含 url() 的字符串，覆盖样式对象、style 标签文本与 CSS 规则更新。
+- **资源缺失原因诊断**：missingReasons 区分未授权域名/CORS/超大小/超预算/MIME/HTML 冒充；window.__webCollectionDiagnostics.snapshot() 诊断快照。
+- **replayBeforeSend**：回放发送前处理接口（可异步）。
+- **同源资源存储**：replayAssetStore 配置，资源上传后台按内容摘要去重，快照只写受控 URL，会话级去重避免重复 Base64。
+
 ## [0.8.7] - 2026-12-17
 
 ### 修复
