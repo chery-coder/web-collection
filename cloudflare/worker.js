@@ -498,6 +498,11 @@ export default {
 }
 
 async function collect(request, env, ctx) {
+  const requestId = crypto.randomUUID()
+  const contentLength = Number(request.headers.get('content-length') || 0)
+  if (contentLength > 2 * 1024 * 1024) {
+    return json({ error: 'payload too large', requestId, limitBytes: 2 * 1024 * 1024 }, 413, { 'x-request-id': requestId })
+  }
   let payload
   try {
     payload = await request.json()
@@ -566,7 +571,7 @@ async function collect(request, env, ctx) {
       try { if (rpCount > 0) await meteringIncrementW(env, teamId, appId, 'replay_sessions', rpCount) } catch (me) { console.error('[metering] replay increment failed', me) }
     }
   })())
-  return json({ ok: true, accepted: events.length, received: inputs.length })
+  return json({ ok: true, accepted: events.length, received: inputs.length, requestId }, 200, { 'x-request-id': requestId })
 }
 
 async function collectGif(url, env) {
@@ -1262,6 +1267,7 @@ async function adminApiInner(request, env, url, authOverride = null) {
   if (path === '/api/summary') return cachedHeavyReadW('summary', env, url, auth, () => summary(env, url))
   if (path === '/api/issues') return paged(env, 'issues', url, 'last_seen')
   if (path === '/api/replays') return replayList(env, url)
+  if (path === '/api/replays/segments') return replaySegments(env, url)
   if (/^\/api\/replays\//.test(path)) return replayEvents(env, decodeURIComponent(path.split('/').at(-1)), url)
   if (path === '/api/traces') return cachedHeavyReadW('traces', env, url, auth, () => traces(env, url), { freshMs: 15 * 60 * 1000 })
   if (path === '/api/traces/') return traceEvents(env, '', url)
@@ -1862,6 +1868,14 @@ async function replayList(env,url){
   const rows=await env.DB.prepare(`select ${replayKey} replayId,${replayKey} sessionId,max(user_id) userId,max(user_name) userName,max(user_phone) userPhone,min(created_at) firstSeen,max(created_at) lastSeen,max(url) url,max(release_name) release,max(end_reason) endReason,max(user_agent) userAgent,count(*) eventCount,count(distinct session_id) segmentCount from replays ${where} group by app_id,${replayKey} order by lastSeen desc limit ? offset ?`).bind(...values,size,(page-1)*size).all()
   const total=await env.DB.prepare(`select count(*) count from (select 1 from replays ${where} group by app_id,${replayKey})`).bind(...values).first()
   return json({items:rows.results,total:Number(total.count),page,pageSize:size})
+}
+async function replaySegments(env,url){
+  const appId=url.searchParams.get('appId')||''
+  const sessionId=url.searchParams.get('sessionId')||''
+  if(!sessionId) return json({error:'sessionId required'},400)
+  const rows=await env.DB.prepare(`select session_id segmentId,base_session_id baseSessionId,created_at createdAt,end_reason endReason,url,length(events_json) storedBytes,case when events_json like 'gzip:%' then 'gzip' else 'none' end compression from replays where (session_id=? or base_session_id=? or session_id like ? or base_session_id like ?) ${appId?'and app_id=?':''} order by created_at asc limit 500`).bind(sessionId,sessionId,sessionId+'%',sessionId+'%',...(appId?[appId]:[])).all()
+  const segments=rows.results||[]
+  return json({sessionId,segmentCount:segments.length,totalStoredBytes:segments.reduce((n,s)=>n+(s.storedBytes||0),0),segments})
 }
 async function alertList(env,url){
   const page=Math.max(1,Number(url.searchParams.get('page')||1)),pageSize=Math.max(1,Math.min(100,Number(url.searchParams.get('pageSize')||10)))

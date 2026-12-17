@@ -184,7 +184,7 @@ export function createEys(options = {}) {
     // maxQueue 表示本地队列最大可缓存事件数。
     maxQueue: 200,
     // maxRetries 表示单次上报失败后的最大重试次数。
-    maxRetries: 3,
+    maxRetries: 8,
     // sampleRate 作为 session/global 基础采样率；trace 单元默认复用该值（可由 traceRate 单独指定）。
     sampleRate: 1,
     // traceRate 单独控制链路（traceId）基础采样率；默认 = sampleRate。
@@ -428,7 +428,7 @@ export function createEys(options = {}) {
   const recent = []
   const breadcrumbs = []
   const globalContext = {}
-  const stats = { enqueued: 0, dropped: 0, droppedByConsent: 0, droppedBySample: 0, droppedByRemote: 0, sent: 0, failed: 0 }
+  const stats = { enqueued: 0, dropped: 0, droppedByConsent: 0, droppedBySample: 0, droppedByRemote: 0, droppedByDedup: 0, sent: 0, failed: 0 }
   // 自监控：订阅 transport 诊断事件，统计采集/交付健康度（防「采集正常但零送达」静默失败）。
   const selfMonitor = new SelfMonitor()
   // 暴露全局句柄，便于控制台自查与自诊断页读取（不污染业务命名空间）。
@@ -830,6 +830,11 @@ export function createEys(options = {}) {
 
   // P2-5 · Web SDK 同步就绪：标记 ready 并回放启动前缓冲的事件（通常为空，结构统一）。
   readyResolved = true
+  // 预初始化缓存：installPreinitCapture 在 SDK 加载前缓冲的点击/错误，初始化后回放
+  if (typeof window !== 'undefined' && Array.isArray(window.__EYS_PREINIT__)) {
+    for (const event of window.__EYS_PREINIT__.splice(0)) pendingTracks.push({ event, urgent: false })
+    window.__EYS_PREINIT_STOP__?.()
+  }
   const pending = pendingTracks.splice(0)
   if (pending.length) {
     diagnostic.emit('pending_replayed', { count: pending.length })
@@ -1389,9 +1394,9 @@ export function createEys(options = {}) {
       stats.dropped++
       return
     }
-    stats.enqueued++
     remember(prepared)
-    if (isDuplicate(prepared)) return
+    if (isDuplicate(prepared)) { stats.dropped++; stats.droppedByDedup++; return }
+    stats.enqueued++
     sender.enqueue(prepared)
     if (urgent || sender.size() >= cfg.batchSize) flush(urgent)
   }
@@ -1429,7 +1434,9 @@ export function createEys(options = {}) {
   function isDuplicate(event) {
     if (event.type === 'replay') return false
     const now = Date.now()
-    const fp = [event.type, event.name, event.metric, event.message, event.url].join('|')
+    const p = event.props || {}
+    const fp = [event.type, event.name, event.metric, event.message, event.url,
+      p.elementId, p.elementLabel, p.tag, p.x, p.y, p.source].join('|')
     while (recent.length && now - recent[0].ts > 1000) recent.shift()
     if (recent.some(item => item.fp === fp)) return true
     recent.push({ fp, ts: now })
@@ -1942,5 +1949,32 @@ function serialize(value) {
   try { return JSON.stringify(value) } catch { return '[Unserializable]' }
 }
 
+/**
+ * 轻量预初始化捕获：在 SDK 主包加载前调用（或内联等价片段），
+ * 缓冲点击与未捕获错误到 window.__EYS_PREINIT__，createEys 初始化后自动回放。
+ */
+export function installPreinitCapture(limit = 50) {
+  if (typeof window === 'undefined') return () => {}
+  const queue = window.__EYS_PREINIT__ || (window.__EYS_PREINIT__ = [])
+  const onClick = (e) => {
+    if (queue.length >= limit) return
+    const t = e.target
+    queue.push({ type: 'behavior', name: 'click', props: {
+      tag: t?.tagName || '', elementId: t?.id || '',
+      elementLabel: String(t?.innerText || t?.textContent || '').trim().slice(0, 120),
+      x: Math.round(e.clientX || 0), y: Math.round(e.clientY || 0), preinit: true
+    } })
+  }
+  const onError = (e) => {
+    if (queue.length >= limit) return
+    queue.push({ type: 'error', name: 'Error', message: String(e.message || 'preinit error').slice(0, 500), props: { preinit: true } })
+  }
+  addEventListener('click', onClick, true)
+  addEventListener('error', onError)
+  const stop = () => { removeEventListener('click', onClick, true); removeEventListener('error', onError) }
+  window.__EYS_PREINIT_STOP__ = stop
+  return stop
+}
+
 export * from './trace/index.js'
-export default { createEys, install }
+export default { createEys, install, installPreinitCapture }

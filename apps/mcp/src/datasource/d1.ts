@@ -177,6 +177,16 @@ export class D1DataSource implements DataSource {
     return this.paged(q, c, values, p, (r) => ({ ...r, userPhone: maskPhone(r.userPhone as string) }))
   }
 
+  async getReplaySegments(p: ListParams): Promise<unknown> {
+    const sessionId = String((p as any).sessionId || '')
+    const appId = this.appId(p)
+    const rows = await this.db.prepare(
+      `select session_id segmentId,base_session_id baseSessionId,created_at createdAt,end_reason endReason,url,length(events_json) storedBytes,case when events_json like 'gzip:%' then 'gzip' else 'none' end compression from replays where (session_id=? or base_session_id=? or session_id like ? or base_session_id like ?) ${appId ? 'and app_id=?' : ''} order by created_at asc limit 500`,
+    ).bind(sessionId, sessionId, sessionId + '%', sessionId + '%', ...(appId ? [appId] : [])).all() as { results?: Record<string, unknown>[] }
+    const segments = rows.results || []
+    return { sessionId, segmentCount: segments.length, totalStoredBytes: segments.reduce((n, s) => n + Number(s.storedBytes || 0), 0), segments }
+  }
+
   listAlerts(p: ListParams): Promise<PagedResult> {
     const { where, values } = alertFilters(p, this.appId(p))
     return this.paged(`select * from alert_history ${where} order by created_at desc`, `select count(*) count from alert_history ${where}`, values, p, mapAlert)

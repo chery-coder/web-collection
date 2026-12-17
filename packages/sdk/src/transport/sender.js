@@ -204,6 +204,7 @@ export class ReliableSender {
     let dropped = 0
     let retried = 0
     let attempts = 0
+    this._lastRetryAfter = 0
 
     try {
       do {
@@ -233,6 +234,7 @@ export class ReliableSender {
           if (classify === 'timeout') this.diagnostic.emit('timeout', { attempt: attempts })
         }
 
+        this._lastRetryAfter = result.retryAfter || 0
         const verdict =
           result.classify === 'timeout' || result.classify === 'abort'
             ? 'retry'
@@ -252,6 +254,7 @@ export class ReliableSender {
           let over = null
           batch.forEach((i) => {
             i.retry++
+            i.value.retry = i.retry
             if (i.retry > this.maxRetries) (over = over || []).push(i)
           })
           if (over && over.length) {
@@ -260,7 +263,7 @@ export class ReliableSender {
             this.diagnostic.emit('dropped_non_retryable', {
               count: over.length,
               status: result.status,
-              reason: 'max_retries'
+              reason: 'dropped_max_retries'
             })
             // 仍可能因 429 限流，记录 rate_limited 便于观测。
             if (result.status === 429) this.diagnostic.emit('rate_limited', { status: 429, retryAfter: result.retryAfter })
@@ -291,7 +294,11 @@ export class ReliableSender {
 
       // 仍有可重试事件 → 安排指数退避重试（不阻塞当前调用）。
       if (retried && this.items.length) {
-        const backoff = computeBackoff(Math.min(attempts, 6), { base: this.backoffBase, max: this.backoffMax })
+        const maxRetry = Math.max(...this.items.map((i) => i.retry || 0))
+        const backoff = Math.max(
+          computeBackoff(Math.min(maxRetry, 10), { base: this.backoffBase, max: this.backoffMax }),
+          this._lastRetryAfter || 0
+        )
         clearTimeout(this._retryTimer)
         const t = setTimeout(() => {
           this.sendBatchOnline(false).catch(() => {})

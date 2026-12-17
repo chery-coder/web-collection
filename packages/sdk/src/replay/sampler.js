@@ -58,11 +58,22 @@ export function replayShouldKeep(sampleRate, boosted, rng = Math.random) {
  * @param {number} pageSize - 每页事件数（<=0 时按 1 处理）
  * @returns {object[][]}
  */
-export function paginate(events, pageSize) {
+export function paginate(events, pageSize, maxBytes = 524288) {
   const size = Math.max(1, pageSize | 0)
   const pages = []
-  for (let i = 0; i < events.length; i += size) {
-    pages.push(events.slice(i, i + size))
+  let page = []
+  let bytes = 2
+  for (const event of events) {
+    let eventBytes = 0
+    try { eventBytes = JSON.stringify(event).length } catch { eventBytes = 0 }
+    if (page.length && (page.length >= size || bytes + eventBytes > maxBytes)) {
+      pages.push(page)
+      page = []
+      bytes = 2
+    }
+    page.push(event)
+    bytes += eventBytes + 1
   }
+  if (page.length) pages.push(page)
   return pages
 }

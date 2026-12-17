@@ -17,6 +17,7 @@ export const MCP_READ_PATHS = [
   '/api/summary',
   '/api/issues',
   '/api/replays',
+  '/api/replays/segments',
   '/api/traces',
   '/api/alerts',
   '/api/alert-channels',

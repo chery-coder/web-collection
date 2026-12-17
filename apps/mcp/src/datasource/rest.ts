@@ -65,6 +65,7 @@ export class RestDataSource implements DataSource {
   getSummary(p: ListParams) { return this.get<unknown>('/api/summary', p) }
   listIssues(p: ListParams) { return this.get<PagedResult>('/api/issues', p) }
   listReplays(p: ListParams) { return this.get<PagedResult>('/api/replays', p) }
+  getReplaySegments(p: ListParams) { return this.get<unknown>('/api/replays/segments', p) }
   listAlerts(p: ListParams) { return this.get<PagedResult>('/api/alerts', p) }
   listTraces(p: ListParams) { return this.get<unknown>('/api/traces', p) }
   getAnalyticsSessions(p: ListParams) { return this.get<unknown>('/api/analytics/sessions', p) }

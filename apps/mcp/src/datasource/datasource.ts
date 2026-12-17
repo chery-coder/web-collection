@@ -37,6 +37,7 @@ export interface DataSource {
   getSummary(params: ListParams): Promise<unknown>
   listIssues(params: ListParams): Promise<PagedResult>
   listReplays(params: ListParams): Promise<PagedResult>
+  getReplaySegments(params: ListParams): Promise<unknown>
   listAlerts(params: ListParams): Promise<PagedResult>
   listTraces(params: ListParams): Promise<unknown>
   getAnalyticsSessions(params: ListParams): Promise<unknown>

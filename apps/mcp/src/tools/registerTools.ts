@@ -70,6 +70,12 @@ export function registerTools(server: McpServer, ds: DataSource, auth?: ToolAuth
   )
 
   server.registerTool(
+    'get_replay_segments',
+    { title: '回放分段详情', description: '按 appId+sessionId 查询回放分段：段数、每段创建时间/结束原因/压缩格式/存储字节', inputSchema: filterInput },
+    async (args) => result(await (ds as any).getReplaySegments(args as ListParams)),
+  )
+
+  server.registerTool(
     'list_traces',
     { title: '列出调用链路', description: '按 traceId 查询分布式调用链路拓扑', inputSchema: filterInput },
     async (args) => result(await ds.listTraces(args as ListParams)),
