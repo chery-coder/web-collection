@@ -14,3 +14,17 @@ export const EVENT_KEY_FIELDS = Object.freeze({
 export function keyFieldsOf(eventName) {
   return EVENT_KEY_FIELDS[eventName] || []
 }
+
+/**
+ * 事件来源判定（字典页"来源"列），与 SDK packages/sdk/src/core/event.js
+ * 的 eventSource() 同口径：behavior/perf/error/replay/log 均为 SDK 自动采集，
+ * track 为手动埋点。此前字典页只认 behavior/perf，ResourceError 等 error
+ * 事件被误标"手动埋点"。
+ */
+const AUTO_EVENT_TYPES = new Set(['behavior', 'perf', 'error', 'replay', 'log'])
+const AUTO_EVENT_NAMES = new Set(['pv', 'page_leave', 'click'])
+
+export function eventSourceOf(name, type) {
+  if (AUTO_EVENT_NAMES.has(name)) return 'auto'
+  return AUTO_EVENT_TYPES.has(type) ? 'auto' : 'manual'
+}

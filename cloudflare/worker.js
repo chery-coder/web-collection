@@ -16,7 +16,7 @@ import { isRole, defaultLevelForRole, hasPermission, checkRoleChange, checkLevel
 import { computeGoodRatio, computeBurnRate, sloStatus, evaluateMultiWindowBurnRate, buildSloBurnAlert, parseJson, BURN_RATE_THRESHOLDS } from '../packages/slo.js'
 import { evaluateProbe, normalizeCheckInput, validateProbeUrl, BODY_SNIPPET_LIMIT, TICK_BATCH_LIMIT } from '../packages/synthetic.js'
 import { mapSentryIssue, mapSentryIssues } from '../packages/sentry-import.js'
-import { keyFieldsOf } from '../packages/event-keyfields.js'
+import { keyFieldsOf, eventSourceOf } from '../packages/event-keyfields.js'
 // Next Horizon A1：留存/同期群聚合逻辑与 Node/PostgreSQL 端同源（纯函数，无运行时依赖）
 import { buildRetentionReport, RETENTION_DAY_MS } from '../packages/retention.js'
 
@@ -4640,7 +4640,7 @@ function dictionaryList(env,url){
       const count7d=Number(r.count7d||0),count24h=Number(r.count24h||0),comp=completeness.get(r.name)||null
       const health=judgeHealth(count7d,count24h,Number(r.last_seen_at||0),historicSet.has(r.name),comp?.worst?.rate,comp?.worst?.field)
       const registeredRow=regMap.get(r.name)
-      return {name:r.name,type:r.type,source:['pv','page_leave','click'].includes(r.name)?'auto':['behavior','perf'].includes(r.type)?'auto':'manual',platform:'',count7d,count24h,lastSeenAt:Number(r.last_seen_at||0),fieldCompleteness:comp,health:health.status,verdict:health.verdict,registered:!!registeredRow,owner:registeredRow?.owner||''}
+      return {name:r.name,type:r.type,source:eventSourceOf(r.name,r.type),platform:'',count7d,count24h,lastSeenAt:Number(r.last_seen_at||0),fieldCompleteness:comp,health:health.status,verdict:health.verdict,registered:!!registeredRow,owner:registeredRow?.owner||''}
     })
     const filtered=url.searchParams.get('health')?items.filter(item=>item.health===url.searchParams.get('health')):items
     const page=Math.max(1,Number(url.searchParams.get('page')||1)),size=Math.min(100,Math.max(1,Number(url.searchParams.get('pageSize')||50)))

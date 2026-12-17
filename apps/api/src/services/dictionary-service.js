@@ -9,7 +9,7 @@
 import { all, run } from '../db.js'
 import { parseJson } from '../utils/json.js'
 import { badRequest } from '../utils/http-error.js'
-import { keyFieldsOf } from '../../../../packages/event-keyfields.js'
+import { keyFieldsOf, eventSourceOf } from '../../../../packages/event-keyfields.js'
 
 /** 健康规则常量（M1 写死，M2 可配置） */
 const RULES = {
@@ -131,10 +131,7 @@ function relativeDays(ts) {
 }
 
 function sourceOf(row) {
-  if (['pv', 'page_leave', 'click'].includes(row.name)) return 'auto'
-  if (row.type === 'perf') return 'auto'
-  if (row.type === 'behavior') return 'auto'
-  return 'manual'
+  return eventSourceOf(row.name, row.type)
 }
 
 /**
