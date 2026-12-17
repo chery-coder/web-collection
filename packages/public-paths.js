@@ -16,6 +16,7 @@
 /** 精确公开路径：[method|null(任意), path] */
 const PUBLIC_EXACT = [
   ['POST', '/api/collect'],
+  ['POST', '/api/replay-assets'],
   [null, '/api/collect.gif'],
   ['POST', '/api/auth/login'],
   ['POST', '/api/auth/register'],

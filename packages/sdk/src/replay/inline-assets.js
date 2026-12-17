@@ -156,7 +156,7 @@ function looksLikeHtml(buffer) {
  * @param {{maxBytes?: number, budget?: number, fetchImpl?: Function, now?: Function}} [opts]
  * @returns {{inline: (events: object[]) => Promise<object[]>, stats: () => object, reset: () => void}}
  */
-export function createReplayAssetInliner({ maxBytes = 1048576, budget = 8388608, fetchImpl, allowedOrigins = [] } = {}) {
+export function createReplayAssetInliner({ maxBytes = 1048576, budget = 8388608, fetchImpl, allowedOrigins = [], assetStore = null } = {}) {
   const extraOrigins = new Set((allowedOrigins || []).map(o => { try { return new URL(o).origin } catch { return '' } }).filter(Boolean))
   const doFetch = fetchImpl || (typeof fetch === 'function' ? fetch : null)
   const cache = new Map() // url -> dataURI | null（null = 已知失败，不再重试）
@@ -189,7 +189,22 @@ export function createReplayAssetInliner({ maxBytes = 1048576, budget = 8388608,
             return null
           } else if (size > 0 && size <= maxBytes && used + size <= budget) {
             used += size
-            result = `data:${mime};base64,${bufferToBase64(buf)}`
+            const b64 = bufferToBase64(buf)
+            result = `data:${mime};base64,${b64}`
+            // 同源资源存储：上传后用受控标识 URL 替代 Base64，会话内同内容只传一次
+            if (assetStore?.endpoint) {
+              try {
+                const res2 = await doFetch(assetStore.endpoint, {
+                  method: 'POST',
+                  headers: { 'content-type': 'application/json', ...(assetStore.collectKey ? { 'x-app-key': assetStore.collectKey } : {}) },
+                  body: JSON.stringify({ appId: assetStore.appId, mime, data: b64 })
+                })
+                if (res2?.ok) {
+                  const out = await res2.json()
+                  if (out?.url) result = new URL(out.url, assetStore.endpoint).href
+                }
+              } catch { /* 上传失败回退 data URI */ }
+            }
           } else if (size > 0) {
             skipped++
             if (size > maxBytes) reasons.oversize++; else reasons.budget++

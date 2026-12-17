@@ -1268,6 +1268,8 @@ async function adminApiInner(request, env, url, authOverride = null) {
   if (path === '/api/issues') return paged(env, 'issues', url, 'last_seen')
   if (path === '/api/replays') return replayList(env, url)
   if (path === '/api/replays/segments') return replaySegments(env, url)
+  if (path === '/api/replay-assets' && request.method === 'POST') return replayAssetUpload(request, env)
+  if (path.startsWith('/api/replay-assets/') && request.method === 'GET') return replayAssetGet(env, url, path.slice('/api/replay-assets/'.length))
   if (/^\/api\/replays\//.test(path)) return replayEvents(env, decodeURIComponent(path.split('/').at(-1)), url)
   if (path === '/api/traces') return cachedHeavyReadW('traces', env, url, auth, () => traces(env, url), { freshMs: 15 * 60 * 1000 })
   if (path === '/api/traces/') return traceEvents(env, '', url)
@@ -1876,6 +1878,34 @@ async function replaySegments(env,url){
   const rows=await env.DB.prepare(`select session_id segmentId,base_session_id baseSessionId,created_at createdAt,end_reason endReason,url,length(events_json) storedBytes,case when events_json like 'gzip:%' then 'gzip' else 'none' end compression from replays where (session_id=? or base_session_id=? or session_id like ? or base_session_id like ?) ${appId?'and app_id=?':''} order by created_at asc limit 500`).bind(sessionId,sessionId,sessionId+'%',sessionId+'%',...(appId?[appId]:[])).all()
   const segments=rows.results||[]
   return json({sessionId,segmentCount:segments.length,totalStoredBytes:segments.reduce((n,s)=>n+(s.storedBytes||0),0),segments})
+}
+let _replayAssetsReady = null
+function ensureReplayAssets(env) {
+  if (!_replayAssetsReady) _replayAssetsReady = env.DB.prepare('create table if not exists replay_assets (app_id text not null, hash text not null, mime text not null, data_base64 text not null, bytes integer not null, created_at integer not null, primary key (app_id, hash))').run()
+  return _replayAssetsReady
+}
+async function replayAssetUpload(request, env) {
+  let body
+  try { body = await request.json() } catch { return json({ error: 'invalid json' }, 400) }
+  const appId = clip(body.appId || 'default', 64)
+  const mime = clip(body.mime || '', 64)
+  const data = String(body.data || '')
+  if (!/^(image|font)\//.test(mime) || !data || data.length > 2 * 1024 * 1024) return json({ error: 'invalid asset' }, 400)
+  const app = await env.DB.prepare('select collect_key_hash from applications where app_id=?').bind(appId).first().catch(() => null)
+  if (app?.collect_key_hash && await sha256(request.headers.get('x-app-key') || '') !== app.collect_key_hash) return new Response('bad app key', { status: 401 })
+  const hash = await sha256(data)
+  await ensureReplayAssets(env)
+  await env.DB.prepare('insert or ignore into replay_assets (app_id,hash,mime,data_base64,bytes,created_at) values (?,?,?,?,?,?)')
+    .bind(appId, hash, mime, data, Math.floor(data.length * 3 / 4), Date.now()).run()
+  return json({ ok: true, hash, url: `/api/replay-assets/${hash}?appId=${encodeURIComponent(appId)}` })
+}
+async function replayAssetGet(env, url, hash) {
+  const appId = url.searchParams.get('appId') || ''
+  await ensureReplayAssets(env)
+  const row = await env.DB.prepare('select mime,data_base64 from replay_assets where app_id=? and hash=?').bind(appId, hash).first()
+  if (!row) return new Response('not found', { status: 404 })
+  const bytes = Uint8Array.from(atob(row.data_base64), c => c.charCodeAt(0))
+  return new Response(bytes, { headers: { 'content-type': row.mime, 'cache-control': 'private, max-age=86400' } })
 }
 async function alertList(env,url){
   const page=Math.max(1,Number(url.searchParams.get('page')||1)),pageSize=Math.max(1,Math.min(100,Number(url.searchParams.get('pageSize')||10)))

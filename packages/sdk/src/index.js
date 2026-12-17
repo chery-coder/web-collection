@@ -292,6 +292,7 @@ export function createEys(options = {}) {
     categorySampleRates: {},
     beforeSend: null,
     replayBeforeSend: null,
+    replayAssetStore: false,
     privacy: {},
     formTracking: false,
     rageClick: false,
@@ -1008,7 +1009,8 @@ export function createEys(options = {}) {
         replayInliner = createReplayAssetInliner({
           maxBytes: cfg.replayInlineAssetsMaxBytes,
           budget: cfg.replayInlineAssetsBudget,
-          allowedOrigins: cfg.replayInlineAssetsOrigins
+          allowedOrigins: cfg.replayInlineAssetsOrigins,
+          assetStore: cfg.replayAssetStore ? { endpoint: new URL('/api/replay-assets', cfg.endpoint || location.href).href, appId: cfg.appId, collectKey: cfg.collectKey } : null
         })
       }
     })
