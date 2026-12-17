@@ -6,7 +6,7 @@
  */
 export const EVENT_KEY_FIELDS = Object.freeze({
   pv: ['url'], // referrer 天然可空（直达/站内跳转），不作关键字段
-  click: ['elementLabel', 'elementType'], // SDK 实际上报字段，无 target
+  click: ['elementType|tag'], // PC 端只有 tag、H5 两者都有，别名任一有值即完整；elementLabel 天然可空不作关键字段
   page_leave: ['stayTime']
 })
 

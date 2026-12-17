@@ -165,7 +165,7 @@ async function sampleCompleteness(names, appId) {
         // 完整率只按该类别的关键字段清单统计（PRD FR-2）；未配置关键字段的事件不参与 🟠 判定，
         // 避免把"本来就没有的可选字段"算成缺失造成全员误报。
         for (const field of keyFields.slice(0, 20)) {
-          const present = values[field] !== undefined && values[field] !== null && values[field] !== ''
+          const present = field.split('|').some(alias => values[alias] !== undefined && values[alias] !== null && values[alias] !== '')
           keyCounts.set(field, (keyCounts.get(field) || 0) + (present ? 1 : 0))
         }
       }

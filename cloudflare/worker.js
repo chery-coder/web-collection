@@ -4668,8 +4668,7 @@ function d1Completeness(rows){
     for(const row of list){
       const props=parse(row.props_json,{}),context=parse(row.context_json,{})
       for(const key of keyFields){
-        const v=(props&&key in props)?props[key]:(context&&key in context)?context[key]:(row[key])
-        const present=v!==undefined&&v!==null&&v!==''
+        const present=key.split('|').some(alias=>{const v=(props&&alias in props)?props[alias]:(context&&alias in context)?context[alias]:(row[alias]);return v!==undefined&&v!==null&&v!==''})
         counts.set(key,(counts.get(key)||0)+(present?1:0))
       }
     }
