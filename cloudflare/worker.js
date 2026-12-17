@@ -195,6 +195,17 @@ function ingestionStatus(db) {
 }
 
 async function healthPayload(env) {
+  // 逐事件确认：同步查重，响应明确 duplicated；rejected = 输入与接受差
+  let duplicated = 0
+  const ids = events.map(e => e.eventId).filter(Boolean)
+  if (ids.length) {
+    const rows = await env.DB.prepare(`select event_id from events where app_id=? and event_id in (${ids.map(() => '?').join(',')})`).bind(appId, ...ids).all().catch(() => ({ results: [] }))
+    duplicated = (rows.results || []).length
+  }
+  const rejected = Math.max(0, inputs.length - events.length)
+  await ensureIngestBatches(env).catch(() => {})
+  await env.DB.prepare('insert or replace into ingest_batches (request_id,app_id,received,accepted,duplicated,rejected,stored,failed,status,created_at,updated_at) values (?,?,?,?,?,?,0,0,?,?,?)')
+    .bind(requestId, appId, inputs.length, events.length, duplicated, rejected, 'accepted', Date.now(), Date.now()).run().catch(() => {})
   ingestionMonitor.tick()
   const db = await dbIngestionHealth(env)
   const lastWriteTs = db.lastWriteTs
@@ -561,6 +572,8 @@ async function collect(request, env, ctx) {
         try { await maybeIngestionAlert(env, event.appId, err) } catch {}
       }
     }
+    await env.DB.prepare('update ingest_batches set stored=?, failed=?, status=?, updated_at=? where request_id=?')
+      .bind(events.length - duplicated, ingestionMonitor.failed, 'stored', Date.now(), requestId).run().catch(() => {})
     // D3 用量计量（METERING_ENABLED=1 门禁）：按批聚合后至多 2 次 upsert，杜绝逐事件写放大；
     // fail-safe：计量失败仅打日志，绝不影响采集主链路（红线：采集层不丢数据）。
     if (METERING_ENABLED(env)) {
@@ -571,7 +584,7 @@ async function collect(request, env, ctx) {
       try { if (rpCount > 0) await meteringIncrementW(env, teamId, appId, 'replay_sessions', rpCount) } catch (me) { console.error('[metering] replay increment failed', me) }
     }
   })())
-  return json({ ok: true, accepted: events.length, received: inputs.length, requestId }, 200, { 'x-request-id': requestId })
+  return json({ ok: true, requestId, received: inputs.length, accepted: events.length, duplicated, rejected, status: 'accepted' }, 200, { 'x-request-id': requestId })
 }
 
 async function collectGif(url, env) {
@@ -1263,6 +1276,7 @@ async function adminApiInner(request, env, url, authOverride = null) {
   if (path === '/api/brand/reset' && request.method === 'POST') return brandResetW(request, env, auth)
   if (path === '/api/spans' && request.method === 'POST') { const denied = await spansKeyGate(request, env); if (denied) return denied; return recordSpans(env, await request.json()) }
   if (path === '/api/internal/alerts/deliver' && request.method === 'POST') return consumeAlertDelivery(request, env)
+  if (path.startsWith('/api/ingest-batches/')) { await ensureIngestBatches(env).catch(() => {}); const row = await env.DB.prepare('select * from ingest_batches where request_id=?').bind(decodeURIComponent(path.split('/').at(-1))).first(); return row ? json(row) : json({ error: 'batch not found' }, 404) }
   if (path === '/api/events') return pagedEvents(env, url)
   if (path === '/api/logs') return pagedEvents(env, url, 'log')
   if (path === '/api/summary') return cachedHeavyReadW('summary', env, url, auth, () => summary(env, url))
@@ -1879,6 +1893,11 @@ async function replaySegments(env,url){
   const rows=await env.DB.prepare(`select session_id segmentId,base_session_id baseSessionId,created_at createdAt,end_reason endReason,url,length(events_json) storedBytes,case when events_json like 'gzip:%' then 'gzip' else 'none' end compression from replays where (session_id=? or base_session_id=? or session_id like ? or base_session_id like ?) ${appId?'and app_id=?':''} order by created_at asc limit 500`).bind(sessionId,sessionId,sessionId+'%',sessionId+'%',...(appId?[appId]:[])).all()
   const segments=rows.results||[]
   return json({sessionId,segmentCount:segments.length,totalStoredBytes:segments.reduce((n,s)=>n+(s.storedBytes||0),0),segments})
+}
+let _ingestBatchesReady = null
+function ensureIngestBatches(env) {
+  if (!_ingestBatchesReady) _ingestBatchesReady = env.DB.prepare('create table if not exists ingest_batches (request_id text primary key, app_id text not null, received integer not null, accepted integer not null, duplicated integer not null, rejected integer not null, stored integer not null default 0, failed integer not null default 0, status text not null, created_at integer not null, updated_at integer not null)').run()
+  return _ingestBatchesReady
 }
 let _replayAssetsReady = null
 function ensureReplayAssets(env) {
@@ -4160,6 +4179,7 @@ export function filters(url,forcedType,fixed=[],fixedValues=[]){
   if(!_hasTs){parts.push('ts>=?');values.push(Date.now()-90*86400000)}
   for(const [field,key,value] of [['app_id','appId'],['release_name','release'],['type','type',forcedType],['name','name'],['user_id','userId'],['session_id','sessionId']]){const v=value||p.get(key);if(v){const items=field==='type'?String(v).split(',').filter(Boolean):[v];parts.push(items.length>1?`${field} in (${items.map(()=>'?').join(',')})`:`${field}=?`);values.push(...items)}}
   if(p.get('traceId')){parts.push('trace_id like ?');values.push(`%${p.get('traceId')}%`)}
+  if(p.get('eventId')){parts.push('event_id=?');values.push(p.get('eventId'))}
   if(p.get('path')){parts.push('(path like ? or url like ?)');values.push(...Array(2).fill(`%${p.get('path')}%`))}
   if(p.get('startTime')){parts.push('ts>=?');values.push(Number(p.get('startTime')))}
   if(p.get('endTime')){parts.push('ts<=?');values.push(Number(p.get('endTime')))}

@@ -12,6 +12,7 @@ const filterInput = {
   userId: z.string().optional().describe('用户ID'),
   sessionId: z.string().optional().describe('会话ID'),
   traceId: z.string().optional().describe('链路追踪ID'),
+  eventId: z.string().optional().describe('事件ID精确查询（list_events）'),
   path: z.string().optional().describe('页面路径/URL 模糊匹配'),
   keyword: z.string().optional().describe('关键词模糊匹配（名称/消息/属性等）'),
   status: z.string().optional().describe('仅 issues：unresolved/resolved/regression'),

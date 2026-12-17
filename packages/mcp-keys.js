@@ -39,7 +39,7 @@ export function isMcpKey(value) {
  * @returns {{ok:true, appId:string} | {ok:false, status:number, error:string}}
  */
 export function validateMcpReadRequest({ method, path, appIdValues, appIds }) {
-  if (String(method || '').toUpperCase() !== 'GET' || !MCP_READ_PATHS.includes(path)) {
+  if (String(method || '').toUpperCase() !== 'GET' || !(MCP_READ_PATHS.includes(path) || /^\/api\/ingest-batches\/[^/]+$/.test(path))) {
     return { ok: false, status: 403, error: 'MCP 只读秘钥仅允许 GET 读取允许名单内的接口' }
   }
   const values = (appIdValues || []).map(v => String(v ?? '').trim())
