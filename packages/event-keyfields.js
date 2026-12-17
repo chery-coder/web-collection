@@ -5,8 +5,8 @@
  *   造成全员 🟠；未配置关键字段的事件不参与 🟠 判定
  */
 export const EVENT_KEY_FIELDS = Object.freeze({
-  pv: ['url', 'referrer'],
-  click: ['elementLabel', 'target'],
+  pv: ['url'], // referrer 天然可空（直达/站内跳转），不作关键字段
+  click: ['elementLabel', 'elementType'], // SDK 实际上报字段，无 target
   page_leave: ['stayTime']
 })
 
