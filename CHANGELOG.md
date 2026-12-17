@@ -11,7 +11,7 @@ AIGC:
 
 # Changelog
 
-## [未发布] - MCP 多应用接入与鉴权改造
+## [0.8.6] - 2026-12-17
 
 ### ⚠️ 破坏性变更（自托管升级必读）
 
@@ -25,6 +25,14 @@ AIGC:
 - **内置管理员默认口令已移除**：不再自动创建 `admin@example.com` / 弱口令账号，也不再重置已有管理员口令。需要内置管理员时显式配置 `BOOTSTRAP_ADMIN_PASSWORD`（至少 12 位）引导创建；否则首个注册账号即 owner。**存量实例若已生成该账号，请立即改密或禁用。**
 
 ### 新增
+
+- **SDK 回放跨域资源内联**：新增 `replayInlineAssetsOrigins` 白名单，跨域公开图片匿名 CORS 抓取转 data URI（不带 Cookie）；覆盖 `style` 背景图与增量属性变更。
+- **SDK ResourceError 资源地址**：props 新增 `src/href/resolvedSrc/currentSrc/tag/elementPath`，可定位失败资源。
+
+### 修复
+
+- **SDK IndexedDB 离线队列**：修复 `_getAll()` 返回 IDBRequest 导致 `all.sort is not a function`，离线恢复可用。
+- **SDK diagnostics**：改发 `collectKey`（此前误发不存在的 appKey）。
 
 - **MCP 只读秘钥 `mcpk_`**：绑定一组应用、只读、默认 90 天过期（上限 365）、可吊销；后端校验应用范围与 L2 字段裁剪，告警渠道只返回绑定应用与全局渠道（全局只给名称和类型）。
 - **MCP 多应用**：一个 `mcpk_` 秘钥绑定多个应用，新增 `list_apps` 工具；一个 workspace 只需配一条 MCP 服务。

@@ -1,6 +1,6 @@
 {
   "name": "@web-collection/sdk",
-  "version": "0.8.3",
+  "version": "0.8.6",
   "type": "module",
   "license": "MIT",
   "repository": {
@@ -84,4 +84,3 @@
     "vite": "^6.3.5"
   }
 }
-
