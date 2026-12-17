@@ -1,13 +1,12 @@
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
 import { buildServer } from './server.js'
 import { scopedConfig, type McpConfig } from './lib/config.js'
-import { isMcpKey, parseBearerToken, parseCollectKeys, type VerifiedApp } from './lib/auth.js'
+import { isMcpKey, parseBearerToken, type VerifiedApp } from './lib/auth.js'
 
 export { parseBearerToken }
 
 export function createMcpNodeHandler(options: {
   getBackendUrl: () => string
-  verifyCollectKey: (collectKeys: string[]) => Promise<VerifiedApp[] | null>
   verifyMcpKey?: (mcpKey: string) => Promise<VerifiedApp[] | null>
 }) {
   return async function mcpExpressMiddleware(req: any, res: any, next: any) {
@@ -20,72 +19,35 @@ export function createMcpNodeHandler(options: {
       return res.status(204).end()
     }
 
-    // 2) 解析 Bearer 秘钥（采集秘钥逗号拼接多个，或 mcpk_ 只读秘钥）
+    // 2) 解析 Bearer 秘钥（mcpk_ 只读秘钥）
     const bearer = parseBearerToken(req.headers.authorization)
     if (!bearer) {
-      return res.status(401).json({ error: 'Unauthorized: missing bearer token (collect key or mcpk_ read-only key)' })
+      return res.status(401).json({ error: 'Unauthorized: missing bearer token (mcpk_ read-only key)' })
     }
-    // mcpk_ 只读秘钥：宿主校验后返回绑定应用列表，REST 回环改发 x-mcp-key
-    if (isMcpKey(bearer)) {
-      if (!options.verifyMcpKey) {
-        return res.status(401).json({ error: 'Unauthorized: mcpk_ keys not supported by this host' })
-      }
-      let mcpApps: VerifiedApp[] | null = null
-      try {
-        mcpApps = await options.verifyMcpKey(bearer)
-      } catch (err: any) {
-        return res.status(500).json({ error: `Verification error: ${err?.message || err}` })
-      }
-      if (!mcpApps?.length) {
-        return res.status(401).json({ error: 'Unauthorized: invalid, expired or revoked mcpk_ key' })
-      }
-      const enabledApps = mcpApps.filter((a) => a.enabled)
-      if (!enabledApps.length) {
-        return res.status(403).json({ error: 'Forbidden: mcpk_ key has no enabled applications' })
-      }
-      const cfg = scopedConfig(
-        {
-          backendBaseUrl: options.getBackendUrl(),
-          apiKey: '', collectKeys: {}, apps: [], authKind: 'mcpk', defaultAppId: '', dataSourceKind: 'rest',
-        },
-        { kind: 'mcpk', apps: enabledApps, apiKey: bearer },
-      )
-      return serveMcp(req, res, cfg)
+    // 宿主校验后返回绑定应用列表，REST 回环改发 x-mcp-key
+    if (!isMcpKey(bearer)) return res.status(401).json({ error: 'Unauthorized: MCP 只接受 mcpk_ 开头的只读秘钥，请在管理后台「采集治理 → MCP 只读秘钥」生成' })
+    if (!options.verifyMcpKey) {
+      return res.status(401).json({ error: 'Unauthorized: mcpk_ keys not supported by this host' })
     }
-    const keys = parseCollectKeys(bearer)
-    if (!keys) {
-      return res.status(401).json({ error: 'Unauthorized: too many collect keys (max 10)' })
-    }
-
-    // 3) 校验采集秘钥并解析应用列表（逐个校验，任一无效整体拒绝）
-    let apps: VerifiedApp[] | null = null
+    let mcpApps: VerifiedApp[] | null = null
     try {
-      apps = await options.verifyCollectKey(keys)
+      mcpApps = await options.verifyMcpKey(bearer)
     } catch (err: any) {
       return res.status(500).json({ error: `Verification error: ${err?.message || err}` })
     }
-    if (!apps?.length) {
-      return res.status(401).json({ error: 'Unauthorized: invalid collect key' })
+    if (!mcpApps?.length) {
+      return res.status(401).json({ error: 'Unauthorized: invalid, expired or revoked mcpk_ key' })
     }
-    const disabled = apps.find((a) => !a.enabled)
-    if (disabled) {
-      return res.status(403).json({ error: `Forbidden: application ${disabled.appId} is disabled` })
+    const enabledApps = mcpApps.filter((a) => a.enabled)
+    if (!enabledApps.length) {
+      return res.status(403).json({ error: 'Forbidden: mcpk_ key has no enabled applications' })
     }
-    const collectKeys: Record<string, string> = {}
-    apps.forEach((app, i) => { if (keys[i]) collectKeys[app.appId] = keys[i] })
-
-    // 4) 构造 MCP 配置（指向同源 REST 后端 API）
-    const cfg: McpConfig = scopedConfig(
+    const cfg = scopedConfig(
       {
         backendBaseUrl: options.getBackendUrl(),
-        apiKey: '',
-        collectKeys: {},
-        apps: [],
-        authKind: 'collect',
-        defaultAppId: '',
-        dataSourceKind: 'rest',
+        apiKey: '', apps: [], defaultAppId: '', dataSourceKind: 'rest',
       },
-      { kind: 'collect', apps, collectKeys },
+      { apps: enabledApps, apiKey: bearer },
     )
     return serveMcp(req, res, cfg)
   }

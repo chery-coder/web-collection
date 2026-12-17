@@ -60,6 +60,6 @@ export function isSdkIngestPath(method, path) {
  * 非 /api/ 路径（静态资源、/health、/sdk-config、/mcp）不走此门。
  */
 export function requiresAuthPath(method, path) {
-  if (!String(path || '').startsWith('/api/')) return false
+  if (!String(path || '').toLowerCase().startsWith('/api/')) return false
   return !isPublicApiPath(method, path) && !isSdkIngestPath(method, path)
 }

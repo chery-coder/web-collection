@@ -199,14 +199,10 @@ test('阶段2：mcpk_ 创建/读取范围/名单/过期吊销/跨团队（Worker
   assert.deepEqual(audits.map(a => a.action), ['mcp_key_create', 'mcp_key_revoke'])
 })
 
-test('阶段2/3：采集秘钥过渡期读单应用范围 + 弃用头（Worker）', { skip: !DatabaseSync && 'node:sqlite 不可用' }, async () => {
+test('采集秘钥只能上报：读接口一律 401（Worker）', { skip: !DatabaseSync && 'node:sqlite 不可用' }, async () => {
   const { call } = makeHarness()
   const ck = { 'x-app-key': 'eys_pc' }
-  let r = await call('GET', '/api/events?appId=shop-pc', { headers: ck })
-  assert.equal(r.status, 200, r.text)
-  assert.match(r.headers.get('x-mcp-deprecation') || '', /mcpk_/)
-  assert.equal((await call('GET', '/api/events?appId=other-app', { headers: ck })).status, 403)
-  assert.equal((await call('GET', '/api/events', { headers: ck })).status, 403)
-  // 错的采集秘钥回落匿名严格门 401
-  assert.equal((await call('GET', '/api/events?appId=shop-pc', { headers: { 'x-app-key': 'wrong' } })).status, 401)
+  for (const path of ['/api/events?appId=shop-pc', '/api/alerts?appId=shop-pc', '/api/events']) {
+    assert.equal((await call('GET', path, { headers: ck })).status, 401, path)
+  }
 })

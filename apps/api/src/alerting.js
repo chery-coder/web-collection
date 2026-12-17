@@ -21,7 +21,7 @@ export async function listAlertChannels(filters = {}, auth = null) {
   const rows = await all('select * from alert_channels order by updated_at desc')
   let items = rows.map(publicChannel)
   // 带 appId 时只返回绑定该应用 + 全局渠道（REST 模式按应用过滤，P1）；
-  // MCP 秘钥/采集秘钥读另裁剪全局与绑定渠道的地址类配置。
+  // MCP 秘钥读另裁剪全局与绑定渠道的地址类配置。
   const appId = String(filters.appId || '')
   if (appId) items = items.filter(ch => !ch.appIds?.length || ch.appIds.includes(appId))
   if (appId && ['mcp_key', 'collect_key'].includes(auth?.via)) items = filterChannelsForMcp(items, appId)

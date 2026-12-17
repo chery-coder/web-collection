@@ -2,7 +2,7 @@ import type { D1Database, Fetcher } from '@cloudflare/workers-types'
 import type { DataSource, ListParams, PagedResult } from './datasource.js'
 import { RestDataSource } from './rest.js'
 import { D1DataSource } from './d1.js'
-import type { McpAuthKind, VerifiedApp } from '../lib/auth.js'
+import type { VerifiedApp } from '../lib/auth.js'
 
 export type { DataSource, ListParams, PagedResult }
 
@@ -13,8 +13,6 @@ export interface DataSourceOptions {
   kind: DataSourceKind
   baseUrl?: string
   apiKey?: string
-  collectKeys?: Record<string, string>
-  authKind?: McpAuthKind
   db?: D1Database
   backendFetcher?: Fetcher
   apps?: VerifiedApp[]
@@ -36,8 +34,6 @@ export function createDataSource(opts: DataSourceOptions): DataSource {
       if (!opts.baseUrl) throw new Error('RestDataSource requires BACKEND_BASE_URL')
       return new RestDataSource(opts.baseUrl, {
         apiKey: opts.apiKey || '',
-        collectKeys: opts.collectKeys || {},
-        authKind: opts.authKind || 'collect',
         apps,
         fetcher: opts.backendFetcher,
       })

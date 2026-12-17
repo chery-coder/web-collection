@@ -1,5 +1,5 @@
 import type { DataSource, ListParams, PagedResult } from './datasource.js'
-import { filterChannelsForApp, resolveAppId, type McpAuthKind, type VerifiedApp } from '../lib/auth.js'
+import { filterChannelsForApp, resolveAppId, type VerifiedApp } from '../lib/auth.js'
 
 // query 参数名需与 cloudflare/worker.js 的 filters()/issueFilters()/replayFilters() 对应：
 // appId -> app_id, release -> release_name, userId -> user_id, sessionId -> session_id 等。
@@ -22,8 +22,6 @@ const QUERY_MAP: Array<[keyof ListParams, string]> = [
 export interface RestAuthOptions {
   fetcher?: { fetch: typeof fetch }
   apiKey: string
-  collectKeys: Record<string, string>
-  authKind: McpAuthKind
   apps: VerifiedApp[]
 }
 
@@ -50,10 +48,8 @@ export class RestDataSource implements DataSource {
     const appId = resolveAppId(this.auth.apps, params.appId)
     const qs = this.buildQuery(params, appId)
     const url = `${this.baseUrl}${path}${qs ? `?${qs}` : ''}`
-    // mcpk_ 只读秘钥走 x-mcp-key（后端校验应用范围）；采集秘钥走 x-app-key（过渡期）
-    const headers: Record<string, string> = { accept: 'application/json' }
-    if (this.auth.authKind === 'mcpk') headers['x-mcp-key'] = this.auth.apiKey
-    else headers['x-app-key'] = this.auth.collectKeys[appId] || this.auth.apiKey || ''
+    // 后端凭 x-mcp-key 再次校验应用范围
+    const headers: Record<string, string> = { accept: 'application/json', 'x-mcp-key': this.auth.apiKey }
     const res = this.auth.fetcher
       ? await this.auth.fetcher.fetch(url, { method: 'GET', headers })
       : await fetch(url, { method: 'GET', headers })

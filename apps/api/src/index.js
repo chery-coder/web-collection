@@ -72,6 +72,8 @@ const types = {
 
 const app = express()
 app.disable('x-powered-by')
+// 鉴权、脱敏、等级裁剪都按小写路径匹配，路由必须区分大小写，否则 /API/... 可绕过
+app.set('case sensitive routing', true)
 app.use(express.json({ limit: '20mb', verify: (req, res, buffer) => { req.rawBody = buffer.toString('utf8') } }))
 app.use(corsMiddleware)
 

@@ -691,9 +691,9 @@ All AI endpoints live under `/api/ai/*`:
 
 Exposes web-collection's data plane (events / logs / errors / traces / replays / analytics / alerts) as **MCP tools** for AI Agents (e.g. Claude Desktop / MCP Inspector), letting them query data and localize issues directly.
 
-- **Architecture**: standalone Worker `web-collection-mcp` wrapping backend `/api/*` REST (Plan A `rest` data source, with `x-app-key`); `d1` direct-connect implementation reserved (read-only SELECT + masking).
-- **Tools exposed (13)**: `list_events` / `list_logs` / `get_summary` / `list_issues` / `list_replays` / `list_traces` / `get_analytics_sessions` / `get_analytics_paths` / `get_analytics_click_paths` / `get_analytics_heatmap` / `get_analytics_live` / `list_alerts` / `list_alert_channels`.
-- **Auth**: MCP clients use the target application's collection key as `Authorization: Bearer <collectKey>`. The MCP Worker validates the key against `applications.collect_key_hash`, locks the resolved `app_id`, and passes the same key to the REST data plane as `x-app-key`.
+- **Architecture**: standalone Worker `web-collection-mcp` wrapping backend `/api/*` REST (Plan A `rest` data source, with `x-mcp-key`); `d1` direct-connect implementation reserved (read-only SELECT + masking).
+- **Tools exposed**: `list_events` / `list_logs` / `get_summary` / `list_issues` / `list_replays` / `list_traces` / `get_analytics_sessions` / `get_analytics_paths` / `get_analytics_click_paths` / `get_analytics_heatmap` / `get_analytics_live` / `list_alerts` / `list_alert_channels`.
+- **Auth**: MCP clients send `Authorization: Bearer mcpk_…` (created under Collection Governance → MCP read-only keys; may bind several apps; requires accounts to be enabled). The MCP Worker validates it and passes it to the REST data plane as `x-mcp-key`, where the app scope is checked again. Collection keys can only report data. With several apps, queries must include `appId`.
 - **Deploy**: `cd apps/mcp && npx wrangler deploy --config wrangler.jsonc`.
 - **Client**: transport `Streamable HTTP`, endpoint `https://web-collection-mcp.jingguohua.cc.cd/mcp`, stateless mode (each request independent, no session to maintain).
 

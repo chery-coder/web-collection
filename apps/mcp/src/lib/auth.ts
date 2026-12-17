@@ -1,8 +1,7 @@
 /**
- * MCP 鉴权与应用路由（阶段1 多采集秘钥 + 阶段2 mcpk_ 只读秘钥共用）。
+ * MCP 鉴权与应用路由：只接受 mcpk_ 只读秘钥。
  *
- * - Bearer 携带采集秘钥时可用逗号拼接多个（最多 10 个），逐个校验；
- * - Bearer 以 mcpk_ 开头时是只读秘钥，应用列表来自后端校验结果；
+ * - Bearer 是 mcpk_ 只读秘钥，应用列表来自秘钥绑定；
  * - 多应用时查询必须带 appId 且在授权范围内；单应用行为不变（可省略）。
  */
 
@@ -12,15 +11,7 @@ export interface VerifiedApp {
   enabled: boolean
 }
 
-export type McpAuthKind = 'collect' | 'mcpk'
-
-export const MAX_COLLECT_KEYS = 10
 export const MCPK_PREFIX = 'mcpk_'
-
-/** 阶段3过渡期：采集秘钥读数据附带的弃用提示 */
-export const COLLECT_KEY_DEPRECATION =
-  '提示：当前使用采集秘钥连接 MCP 读取数据，该方式将在过渡期（两个版本或 60 天）后停用。' +
-  '请在管理后台「采集治理 → MCP 只读秘钥」生成 mcpk_ 只读秘钥并更新 MCP 配置；采集秘钥今后只能上报。'
 
 export function parseBearerToken(auth: string | null | undefined): string | null {
   if (!auth) return null
@@ -30,13 +21,6 @@ export function parseBearerToken(auth: string | null | undefined): string | null
 
 export function isMcpKey(token: string): boolean {
   return token.startsWith(MCPK_PREFIX)
-}
-
-/** 拆分逗号拼接的采集秘钥：去空白、去重、最多 10 个；超限返回 null */
-export function parseCollectKeys(bearer: string): string[] | null {
-  const keys = [...new Set(bearer.split(',').map((k) => k.trim()).filter(Boolean))]
-  if (!keys.length || keys.length > MAX_COLLECT_KEYS) return null
-  return keys
 }
 
 /**

@@ -19,15 +19,16 @@ AIGC:
   1. 配置 `ACCOUNTS_JWT_SECRET`（随机长字符串）与 `ACCOUNTS_ENABLED=1`（严格模式默认开，`ACCOUNTS_ENFORCE` 不要设为 `0`）；
   2. 首次注册的账号成为团队 owner，之后在「采集治理 → MCP 只读秘钥」生成 `mcpk_` 秘钥；
   3. Cloudflare 版需先执行 D1 迁移 `cloudflare/migrations/0047_mcp_keys.sql`，再部署主 Worker 与 `apps/mcp`；自托管版重新构建镜像即可（启动自动建表）。
-- **采集秘钥不再能长期读数据**：过渡期（两个版本或 60 天）内用采集秘钥连 MCP 仍可读绑定应用，返回内容附带弃用提示；到期后 MCP 只接受 `mcpk_` 只读秘钥，采集秘钥只能上报。请提前在后台生成 `mcpk_` 秘钥并更新 MCP 配置：`Authorization: Bearer mcpk_…`，一个秘钥可绑定多个应用，多应用查询带 `appId` 参数（先用 `list_apps` 工具查看）。
-- **用 app_id 当 MCP token 已移除**：未设采集秘钥的应用不能再凭 app_id 连接 MCP，请先生成采集秘钥或 `mcpk_` 秘钥。
+- **采集秘钥不再能读数据（无过渡期）**：MCP 只接受 `mcpk_` 只读秘钥，REST 读接口也不再接受 `x-app-key`，采集秘钥只能上报。现有用采集秘钥的 MCP 配置升级后立即返回 401，请先在后台生成 `mcpk_` 秘钥并改为 `Authorization: Bearer mcpk_…`；一个秘钥可绑定多个应用，多应用查询带 `appId` 参数（先用 `list_apps` 工具查看）。
+- **用 app_id 当 MCP token 已移除**：请使用 `mcpk_` 秘钥。
 - **SDK 链路/自监控上报校验采集秘钥**：严格模式下 `/api/spans`、`/api/diagnostics` 需带有效 `x-app-key`（SDK 配置 `collectKey` 后自动携带）；`/api/sdk-size` 上报需配置 `CI_REPORT_TOKEN` 或登录。
 - **内置管理员默认口令已移除**：不再自动创建 `admin@example.com` / 弱口令账号，也不再重置已有管理员口令。需要内置管理员时显式配置 `BOOTSTRAP_ADMIN_PASSWORD`（至少 12 位）引导创建；否则首个注册账号即 owner。**存量实例若已生成该账号，请立即改密或禁用。**
 
 ### 新增
 
 - **MCP 只读秘钥 `mcpk_`**：绑定一组应用、只读、默认 90 天过期（上限 365）、可吊销；后端校验应用范围与 L2 字段裁剪，告警渠道只返回绑定应用与全局渠道（全局只给名称和类型）。
-- **MCP 多应用**：Bearer 可逗号拼接多个采集秘钥（最多 10 个，过渡期兼容），新增 `list_apps` 工具；一个 workspace 只需配一条 MCP 服务。
+- **MCP 多应用**：一个 `mcpk_` 秘钥绑定多个应用，新增 `list_apps` 工具；一个 workspace 只需配一条 MCP 服务。
+- **安全修复（自托管 Node 版）**：路由改为区分大小写，修复用 `/API/...` 可绕过登录校验读取数据的问题。
 
 ## [0.8.3] - 2026-10-16
 

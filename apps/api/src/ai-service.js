@@ -50,7 +50,7 @@ async function getEmbedder() {
 }
 
 export function createAiRouter(opts = {}) {
-  const router = Router()
+  const router = Router({ caseSensitive: true })
   const db = createPgAdapter({ all, run })
   const gateway = createModelGateway(process.env, { fetchFn: globalThis.fetch })
   const limiter = createRateLimiter({

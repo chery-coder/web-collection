@@ -1162,17 +1162,12 @@ async function proxyAi(request, env, url) {
 }
 
 /**
- * 管理 API 入口：先处理 MCP 只读秘钥（x-mcp-key）与过渡期采集秘钥读（x-app-key），
+ * 管理 API 入口：先处理 MCP 只读秘钥（x-mcp-key），
  * 其余走登录会话/ADMIN_API_KEY。秘钥读在后端校验应用范围，不只靠 MCP 层。
  */
 async function adminApi(request, env, url) {
   const mcpKey = request.headers.get('x-mcp-key') || ''
   if (mcpKey) return mcpKeyRead(request, env, url, mcpKey)
-  const collectKey = request.headers.get('x-app-key') || ''
-  if (collectKey && !request.headers.get('authorization') &&
-      request.method === 'GET' && MCP_READ_PATHS.includes(url.pathname)) {
-    return collectKeyRead(request, env, url, collectKey)
-  }
   return adminApiInner(request, env, url)
 }
 
@@ -1181,10 +1176,8 @@ function appIdValuesOf(url) {
   return [...url.searchParams.getAll('appId'), ...url.searchParams.getAll('app_id')]
 }
 
-/** 秘钥读响应统一后处理：告警渠道过滤 + L2 裁剪（+ 采集秘钥弃用头） */
-async function mcpReadResponse(response, path, appId, deprecated) {
-  const headers = {}
-  if (deprecated) headers['x-mcp-deprecation'] = 'collect-key-read; migrate to mcpk_ read-only key'
+/** 秘钥读响应统一后处理：告警渠道过滤 + L2 裁剪 */
+async function mcpReadResponse(response, path, appId) {
   if (!response.ok) return response
   let data
   try { data = await response.clone().json() } catch { return response }
@@ -1192,7 +1185,7 @@ async function mcpReadResponse(response, path, appId, deprecated) {
     data = { ...data, items: filterChannelsForMcp(data.items, appId) }
     data.total = data.items.length
   }
-  return json(applyAccessLevel(data, 'L2'), response.status, headers)
+  return json(applyAccessLevel(data, 'L2'), response.status)
 }
 
 /** x-mcp-key 鉴权：秘钥有效 401 → 方法/名单/appId 范围 403 → L2 裁剪 */
@@ -1222,24 +1215,7 @@ async function mcpKeyRead(request, env, url, presented) {
     role: null, level: 'L2', via: 'mcp_key', sessionId: null, appIds
   }
   const response = await adminApiInner(request, env, url, auth)
-  return mcpReadResponse(response, url.pathname, verdict.appId, false)
-}
-
-/** 过渡期采集秘钥读：单应用范围、只读名单、L2 裁剪，响应带弃用头（阶段3到期移除） */
-async function collectKeyRead(request, env, url, presented) {
-  const row = await q1(env, 'select app_id,name,enabled,team_id from applications where collect_key_hash=?', [sha256Hex(presented)]).catch(() => null)
-  if (!row) return adminApiInner(request, env, url)
-  if (!row.enabled) return json({ error: '应用已停用' }, 403)
-  const verdict = validateMcpReadRequest({
-    method: request.method, path: url.pathname, appIdValues: appIdValuesOf(url), appIds: [row.app_id]
-  })
-  if (!verdict.ok) return json({ error: verdict.error }, verdict.status)
-  const auth = {
-    userId: `collect:${row.app_id}`, email: null, teamId: row.team_id || null,
-    role: null, level: 'L2', via: 'collect_key', sessionId: null, appIds: [row.app_id]
-  }
-  const response = await adminApiInner(request, env, url, auth)
-  return mcpReadResponse(response, url.pathname, verdict.appId, true)
+  return mcpReadResponse(response, url.pathname, verdict.appId)
 }
 
 async function adminApiInner(request, env, url, authOverride = null) {
@@ -1247,8 +1223,8 @@ async function adminApiInner(request, env, url, authOverride = null) {
   // D2 · 身份解析（FR-9）：accounts=false 时恒为 null（存量零破坏）；
   // Bearer JWT → 会话校验 → 成员角色/等级；x-api-key → 虚拟主体 system（owner/L4）。
   const auth = authOverride || await resolveAuth(request, env)
-  // 内部租户作用域只来自已校验身份（会话/mcpk/采集秘钥），不接受客户端 query 伪造。
-  url.__teamId = ['session', 'mcp_key', 'collect_key'].includes(auth?.via) && auth.teamId ? auth.teamId : ''
+  // 内部租户作用域只来自已校验身份（会话/mcpk），不接受客户端 query 伪造。
+  url.__teamId = ['session', 'mcp_key'].includes(auth?.via) && auth.teamId ? auth.teamId : ''
   // 严格模式（ACCOUNTS_ENFORCE=1）：受控管理接口未登录 → 401（公开路径精确豁免，见 packages/public-paths.js）
   if (!auth && accountsEnabled(env) && accountsEnforced(env) && requiresAuthPath(request.method, path)) return json({ error: '未登录或会话已失效' }, 401)
   const appPathMatch = /^\/api\/applications\/([^/]+)/.exec(path)

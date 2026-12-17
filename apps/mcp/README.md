@@ -10,7 +10,7 @@
 ## 架构
 
 ```
-MCP Client ──(Streamable HTTP, Bearer collectKey)──▶ /mcp
+MCP Client ──(Streamable HTTP, Bearer mcpk_…)──▶ /mcp
                                                        │
                                               Worker fetch handler
                                               (auth gate + CORS)
@@ -47,16 +47,16 @@ MCP Client ──(Streamable HTTP, Bearer collectKey)──▶ /mcp
 
 ## 鉴权（两层）
 
-1. **MCP 端点保护**：客户端必须带 `Authorization: Bearer <collectKey>`。这里的 `collectKey` 就是目标应用的采集秘钥；服务端会校验 `sha256(collectKey) == applications.collect_key_hash` 并锁定该应用的 `app_id`。
-2. **后端 /api/* 调用**：MCP server 会把本次请求的 `collectKey` 作为 `x-app-key` 调用后端（即现有 appKey / collectKey），不再需要部署期 `MCP_API_KEY` / `MCP_AUTH_TOKEN`。
+1. **MCP 端点保护**：客户端必须带 `Authorization: Bearer mcpk_…`。秘钥在管理后台「采集治理 → MCP 只读秘钥」生成，绑定一组应用，只读、可过期、可吊销。采集秘钥只能上报，不能用于 MCP。
+2. **后端 /api/* 调用**：MCP server 把同一秘钥作为 `x-mcp-key` 调用后端，后端再次校验应用范围、只读接口名单，并做 L2 字段裁剪。
 
-> 注意：当前后端 `adminApi`（/api/*）部分接口未强制 `x-app-key`（仅 `collect` 强制）。MCP server 始终带本次请求的采集秘钥，既符合既有约定，也为后端后续收紧鉴权做好准备。
+绑定多个应用时，查询类工具必须带 `appId`（用 `list_apps` 查看可选值）。pnpm workspace 里的多个项目只需配置一条 MCP 服务。
 
 ## 数据源切换（rest / d1）
 
 `DataSource` 抽象层支持两种数据源，通过 `MCP_DATASOURCE_KIND` 切换（默认 `rest`）：
 
-- **rest（默认）**：包装现有后端 `/api/*` REST 接口。调用方 Bearer 中的 `collectKey` 会作为 `x-app-key` 调用后端，与线上后端权限/分页/脱敏逻辑一致。
+- **rest（默认）**：包装现有后端 `/api/*` REST 接口。调用方的 `mcpk_` 秘钥会作为 `x-mcp-key` 调用后端，与线上后端权限/分页/脱敏逻辑一致。
 - **d1**：直连本 worker 的 D1 绑定（`wrangler.jsonc` 已预留 `DB`），绕过后端 worker 直接查询。适用于自由分析、低延迟场景。**仅含只读 SELECT**，敏感字段（`user_phone` 等）做了与后端一致的脱敏；复杂聚合（sessions / paths / click-paths / heatmap / summary / live / traces）在 D1 模式下有独立实现，返回结构与 rest 模式保持一致。
 
 切换方式（`wrangler.jsonc` 的 `vars` 已含 `MCP_DATASOURCE_KIND: "rest"`）：
@@ -116,7 +116,7 @@ curl -s -X POST http://localhost:8787/mcp \
 
 - 传输方式：**Streamable HTTP**
 - Endpoint：`https://web-collection-mcp.jingguohua.cc.cd/mcp`
-- Headers：`{ "Authorization": "Bearer <collectKey>" }`
+- Headers：`{ "Authorization": "Bearer mcpk_…" }`
 - 本服务为**无状态模式**（`sessionIdGenerator: undefined`），每次请求独立，客户端无需维护 session。
 
 ## 扩展：接入直连 D1 / Postgres

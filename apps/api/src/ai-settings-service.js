@@ -271,7 +271,7 @@ export async function listProviderModels(input) {
 
 /** 挂载到 /api/ai 下（settings 管理面三端点沿用外层鉴权中间件） */
 export function settingsRouter() {
-  const router = Router()
+  const router = Router({ caseSensitive: true })
   router.use((req, res, next) => {
     const auth = req.auth
     const allowed = auth?.via === 'api_key' || (auth?.via === 'session' && ['owner', 'admin'].includes(auth.role) && auth.level === 'L4')

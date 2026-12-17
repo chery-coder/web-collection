@@ -1,7 +1,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import type { DataSource, ListParams } from '../datasource/index.js'
-import { COLLECT_KEY_DEPRECATION, type McpAuthKind, type VerifiedApp } from '../lib/auth.js'
+import type { VerifiedApp } from '../lib/auth.js'
 
 // 通用过滤/分页入参，与后端 filters()/issueFilters()/replayFilters() 的 query 参数一一对应
 const filterInput = {
@@ -23,23 +23,18 @@ const filterInput = {
 
 export interface ToolAuthContext {
   apps: VerifiedApp[]
-  authKind: McpAuthKind
 }
 
-function toResult(data: unknown, auth?: ToolAuthContext) {
-  const content = [{ type: 'text' as const, text: JSON.stringify(data, null, 2) }]
-  // 阶段3过渡期：采集秘钥读取附带弃用提示
-  if (auth?.authKind === 'collect') content.push({ type: 'text' as const, text: COLLECT_KEY_DEPRECATION })
-  return { content }
+function toResult(data: unknown) {
+  return { content: [{ type: 'text' as const, text: JSON.stringify(data, null, 2) }] }
 }
 
 export function registerTools(server: McpServer, ds: DataSource, auth?: ToolAuthContext): void {
-  const result = (data: unknown) => toResult(data, auth)
+  const result = (data: unknown) => toResult(data)
   server.registerTool(
     'list_apps',
     { title: '列出可访问应用', description: '列出当前 MCP 秘钥绑定的应用；多应用连接查询时必须带 appId', inputSchema: {} },
     async () => result({
-      authKind: auth?.authKind || 'collect',
       apps: (auth?.apps || []).map((a) => ({ appId: a.appId, name: a.name || a.appId, enabled: a.enabled })),
     }),
   )

@@ -118,7 +118,7 @@ async function resetKey(row) {
 }
 
 // ---- MCP 只读秘钥（mcpk_）----
-// 一个秘钥绑定一组应用、只读可过期可吊销；采集秘钥今后只能上报（过渡期后不能读数据）。
+// 一个秘钥绑定一组应用、只读可过期可吊销；采集秘钥只能上报，不能读数据。
 const MCP_ENDPOINT = 'https://web-collection-mcp.jingguohua.cc.cd/mcp'
 const mcpKeys = ref([])
 const mcpKeysLoading = ref(false)
@@ -303,7 +303,7 @@ onMounted(async () => {
       <el-tab-pane label="MCP 只读秘钥" name="mcp-keys">
         <el-card shadow="never" class="section panel">
           <template #header><div class="panel-head"><b>MCP 只读秘钥（mcpk_）</b><el-button type="primary" @click="openMcp()">生成秘钥</el-button></div></template>
-          <el-alert type="info" :closable="false" show-icon title="一个秘钥绑定一组应用，只读、可过期、可吊销；采集秘钥今后只能上报数据，不能再用来读数据。" style="margin-bottom:12px" />
+          <el-alert type="info" :closable="false" show-icon title="一个秘钥绑定一组应用，只读、可过期、可吊销；采集秘钥只能上报数据，不能用来读数据。" style="margin-bottom:12px" />
           <el-alert v-if="mcpKeysError" class="table-error" type="error" :title="mcpKeysError" show-icon :closable="false"><template #default><el-button link type="primary" @click="loadMcpKeys">重试</el-button></template></el-alert>
           <el-table :data="mcpKeys" border v-loading="mcpKeysLoading" empty-text="暂无 MCP 秘钥" style="width: 100%">
             <el-table-column label="名称" min-width="150" class-name="nowrap-cell"><template #default="{ row }"><OverflowTip :text="row.name" /></template></el-table-column>

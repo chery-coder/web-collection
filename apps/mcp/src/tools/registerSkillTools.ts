@@ -3,13 +3,9 @@ import { z } from 'zod'
 import type { DataSource } from '../datasource/index.js'
 import type { SkillRegistry, SkillSummary } from '../skills/index.js'
 import { runSkillById } from '../skills/runner.js'
-import { COLLECT_KEY_DEPRECATION, type McpAuthKind } from '../lib/auth.js'
 
-function toResult(data: unknown, authKind?: McpAuthKind) {
-  const content = [{ type: 'text' as const, text: JSON.stringify(data, null, 2) }]
-  // 阶段3过渡期：采集秘钥读取附带弃用提示
-  if (authKind === 'collect') content.push({ type: 'text' as const, text: COLLECT_KEY_DEPRECATION })
-  return { content }
+function toResult(data: unknown) {
+  return { content: [{ type: 'text' as const, text: JSON.stringify(data, null, 2) }] }
 }
 
 /**
@@ -19,10 +15,10 @@ function toResult(data: unknown, authKind?: McpAuthKind) {
  *
  * 选用「新增 MCP 工具」而非「新增 HTTP 端点」的理由：
  * 1) MCP 客户端经 tools/list 即可发现模板，无需额外路由/鉴权/CORS 适配；
- * 2) 复用现有 Bearer collectKey 鉴权与无状态传输，改动面最小、不引入新的攻击面；
+ * 2) 复用现有 Bearer MCP 只读秘钥 鉴权与无状态传输，改动面最小、不引入新的攻击面；
  * 3) 结果天然落在 MCP 协议内，任何 MCP 客户端都能消费，契合「可被第三方 Agent 调用」目标。
  */
-export function registerSkillTools(server: McpServer, ds: DataSource, registry: SkillRegistry, authKind?: McpAuthKind): void {
+export function registerSkillTools(server: McpServer, ds: DataSource, registry: SkillRegistry): void {
   server.registerTool(
     'list_skill_templates',
     {
@@ -37,10 +33,10 @@ export function registerSkillTools(server: McpServer, ds: DataSource, registry: 
       if (args.id) {
         const summary = registry.summarize(args.id)
         if (!summary) return noSuchTemplate(args.id, registry)
-        return toResult(serializeSummary(summary, args.detail === true), authKind)
+        return toResult(serializeSummary(summary, args.detail === true))
       }
       const all = registry.summarizeAll().map((item) => serializeSummary(item, args.detail === true))
-      return toResult({ count: all.length, templates: all }, authKind)
+      return toResult({ count: all.length, templates: all })
     },
   )
 
@@ -58,7 +54,7 @@ export function registerSkillTools(server: McpServer, ds: DataSource, registry: 
       const result = await runSkillById(registry, ds, args.templateId, args.arguments as Record<string, unknown> | undefined)
       const failed = result.status === 'failed'
       return {
-        ...toResult(result, authKind),
+        ...toResult(result),
         isError: failed,
         structuredContent: result as unknown as Record<string, unknown>,
       }
