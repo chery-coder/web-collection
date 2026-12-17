@@ -2408,9 +2408,14 @@ async function mcpKeyCreate(request, env, auth) {
   }
   let teamId = actor.teamId
   if (actor.teamId) {
-    // 逐个检查 appIds 属于当前团队（未归属应用也拒绝，先在团队设置里归属）
-    if (apps.some(a => a.team_id !== actor.teamId)) {
+    // 其他团队的应用拒绝；未归属应用（账号体系开启前创建）自动认领到当前团队
+    if (apps.some(a => a.team_id && a.team_id !== actor.teamId)) {
       return json({ error: '不能为其他团队的应用创建 MCP 秘钥' }, 403)
+    }
+    const unclaimed = apps.filter(a => !a.team_id).map(a => a.app_id)
+    if (unclaimed.length) {
+      await env.DB.prepare(`update applications set team_id=?,updated_at=? where team_id is null and app_id in (${unclaimed.map(() => '?').join(',')})`)
+        .bind(actor.teamId, Date.now(), ...unclaimed).run()
     }
   } else {
     const teams = [...new Set(apps.map(a => a.team_id).filter(Boolean))]

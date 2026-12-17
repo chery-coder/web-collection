@@ -51,8 +51,14 @@ export async function createMcpKey(req, auth, input, deps = defaultDeps) {
   }
   let teamId = actor.teamId
   if (actor.teamId) {
-    if (apps.some(a => a.team_id !== actor.teamId)) {
+    if (apps.some(a => a.team_id && a.team_id !== actor.teamId)) {
       throw httpError(403, '不能为其他团队的应用创建 MCP 秘钥')
+    }
+    const unclaimed = apps.filter(a => !a.team_id).map(a => a.app_id)
+    if (unclaimed.length) {
+      await deps.run(
+        `update applications set team_id=?, updated_at=? where team_id is null and app_id in (${unclaimed.map(() => '?').join(',')})`,
+        [actor.teamId, Date.now(), ...unclaimed])
     }
   } else {
     const teams = [...new Set(apps.map(a => a.team_id).filter(Boolean))]

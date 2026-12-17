@@ -726,4 +726,10 @@ onMounted(async () => {
 .muted { color: var(--el-text-color-secondary); font-size: 12px; }
 .role-badge { display: inline-flex; align-items: center; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #eef2ff; color: #4338ca; }
 .role-badge.owner { background: #fee2e2; color: #b91c1c; }
+.level-card { height: 100%; }
+.level-role { margin: 0 0 12px; color: var(--el-text-color-secondary); font-size: 13px; }
+.level-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.level-rows li { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; }
+.level-rows li span { color: var(--el-text-color-regular); }
+.level-rows li b { font-weight: 600; text-align: right; }
 </style>
