@@ -4239,7 +4239,7 @@ r.headers.set('access-control-allow-methods','GET,POST,PUT,DELETE,PATCH,OPTIONS'
 function parse(value,fallback){try{return typeof value==='string'?JSON.parse(value):value??fallback}catch{return fallback}}
 function strings(v){return Array.isArray(v)?v.map(String).map(s=>s.trim()).filter(Boolean):[]}
 function clip(v,n){return String(v??'').slice(0,n)} function rate(v){return Math.max(0,Math.min(1,Number(v??1)))} function origin(v){try{return new URL(v).origin}catch{return''}} function maskPhone(v=''){return String(v).replace(/^(\d{3})\d{4}(\d{4})$/,'$1****$2')} function random(n){const a=new Uint8Array(n);crypto.getRandomValues(a);return btoa(String.fromCharCode(...a)).replace(/[+/=]/g,'').slice(0,n*2)} async function sha256(v){return[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v)))].map(x=>x.toString(16).padStart(2,'0')).join('')}
-const defaultSettings={retention:{eventsDays:30,logsDays:14,replaysDays:7,resolvedIssuesDays:90,sourcemapsDays:180,alertsDays:90,syntheticResultsDays:30},alerts:{enabled:true,cooldownMinutes:10,errorCount:1,error:true,logError:true,regression:true,lcp:4000,inp:500,cls:.25,longtask:200}}
+const defaultSettings={retention:{eventsDays:14,logsDays:7,replaysDays:3,resolvedIssuesDays:90,sourcemapsDays:180,alertsDays:90,syntheticResultsDays:30},alerts:{enabled:true,cooldownMinutes:10,errorCount:1,error:true,logError:true,regression:true,lcp:4000,inp:500,cls:.25,longtask:200}}
 
 // ==================== A3 · 实验分析（镜像 apps/api services/experiment-service.js；同路径同契约，仅 D1 方言差异） ====================
 // SQL 红线：D1 禁 LIKE/GLOB，全部 `=?` 精确匹配；JSON 均在 JS 端 parse（variants_json/goal_metric_json 为 text）。
