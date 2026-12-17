@@ -312,7 +312,7 @@ onMounted(() => { load(); loadChannels(); loadApplications() })
       <el-table-column label="名称" min-width="150"><template #default="{ row }"><OverflowTip :text="row.name" /></template></el-table-column>
       <el-table-column label="类型" min-width="120"><template #default="{ row }"><OverflowTip :text="channelTypeLabel(row.type)" /></template></el-table-column>
       <el-table-column label="服务地址" min-width="120"><template #default="{ row }"><el-tag :type="row.configured ? 'success' : 'danger'" size="small">{{ channelEndpointStatus(row) }}</el-tag></template></el-table-column>
-      <el-table-column label="接收人" min-width="160"><template #default="{ row }"><OverflowTip :text="row.config?.recipients || '-'" /></template></el-table-column>
+      <el-table-column label="接收人" min-width="160"><template #default="{ row }"><OverflowTip :text="row.config?.recipients || row.config?.chatId || '-'" /></template></el-table-column>
       <el-table-column label="应用范围" width="150"><template #default="{ row }"><OverflowTip :text="channelScope(row)" /></template></el-table-column>
       <el-table-column label="级别" width="150"><template #default="{ row }"><OverflowTip :text="channelFilters(row.levels)" /></template></el-table-column>
       <el-table-column label="指标" width="180"><template #default="{ row }"><OverflowTip :text="channelFilters(row.metrics)" /></template></el-table-column>
