@@ -1240,8 +1240,9 @@ async function adminApiInner(request, env, url, authOverride = null) {
   const appPathMatch = /^\/api\/applications\/([^/]+)/.exec(path)
   if (appPathMatch && auth?.via === 'session' && auth.teamId) {
     const appId = decodeURIComponent(appPathMatch[1])
-    const app = await q1(env, 'select app_id,team_id from applications where app_id=?', [appId])
-    if (!app) return json({ error: '应用不存在' }, 404)
+    const app = await q1(env, 'select app_id,team_id from applications where app_id=?', [appId.trim()])
+    // 新增应用走 PUT upsert：应用尚不存在时放行创建（saveApplication 负责落库）
+    if (!app && request.method !== 'PUT') return json({ error: '应用不存在' }, 404)
     if (app.team_id !== auth.teamId) return json({ error: '无权访问该应用（跨团队）' }, 403)
   }
   if (path === '/api/mcp-keys' && request.method === 'POST') return mcpKeyCreate(request, env, auth)

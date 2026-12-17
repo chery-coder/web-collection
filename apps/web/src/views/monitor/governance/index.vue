@@ -81,7 +81,7 @@ function editApp(row = {}) {
 }
 
 async function submitApp() {
-  await saveApplication({ ...appForm, rules: { allowedOrigins: lines(appForm.allowedOrigins), blockedTypes: lines(appForm.blockedTypes), blockedNames: lines(appForm.blockedNames) } })
+  await saveApplication({ ...appForm, appId: appForm.appId.trim(), rules: { allowedOrigins: lines(appForm.allowedOrigins), blockedTypes: lines(appForm.blockedTypes), blockedNames: lines(appForm.blockedNames) } })
   appDialog.value = false
   ElMessage.success('应用配置已保存')
   appPager.page = 1
@@ -325,7 +325,7 @@ onMounted(async () => {
       <el-form :model="appForm" label-width="110px">
         <el-form-item label="App ID"><el-input v-model="appForm.appId" :disabled="applications.some(item => item.app_id === appForm.appId)" /></el-form-item>
         <el-form-item label="应用名称"><el-input v-model="appForm.name" /></el-form-item>
-        <el-form-item label="平台"><el-select v-model="appForm.platform" style="width: 100%"><el-option v-for="item in ['web','miniapp','uni-app','taro','react-native']" :key="item" :label="item" :value="item" /></el-select></el-form-item>
+        <el-form-item label="平台"><el-select v-model="appForm.platform" style="width: 100%"><el-option v-for="item in ['web','electron','flutter','miniapp','uni-app','taro','react-native']" :key="item" :label="item" :value="item" /></el-select></el-form-item>
         <el-form-item label="负责人"><el-input v-model="appForm.owner" /></el-form-item>
         <el-form-item label="启用采集"><el-switch v-model="appForm.enabled" /></el-form-item>
         <el-form-item label="事件采样率"><el-slider v-model="appForm.sampleRate" :min="0" :max="1" :step="0.01" show-input /></el-form-item>
