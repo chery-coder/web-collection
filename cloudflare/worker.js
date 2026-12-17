@@ -497,6 +497,17 @@ export default {
   }
 }
 
+const _appConfigCache = new Map()
+async function cachedAppConfig(env, appId) {
+  const hit = _appConfigCache.get(appId)
+  if (hit && Date.now() - hit.at < 60000) return hit.app
+  const app = await env.DB.prepare('select enabled, sample_rate, replay_sample_rate, collect_key_hash, rules_json, team_id from applications where app_id=?').bind(appId).first().catch(err => {
+    console.error('[collect] applications lookup failed (fail-open):', err?.message || err)
+    return hit?.app || null
+  })
+  if (app) _appConfigCache.set(appId, { app, at: Date.now() })
+  return app
+}
 async function collect(request, env, ctx) {
   const requestId = crypto.randomUUID()
   const contentLength = Number(request.headers.get('content-length') || 0)
@@ -533,10 +544,7 @@ async function collect(request, env, ctx) {
   // 落库失败由 waitUntil 内部的 ingestionMonitor 计数 + 自动告警暴露，采集端零感知。
   // 权衡：故障窗口内鉴权旁路可被注入伪造数据（sanitize 字段裁剪仍生效）；
   // 相比「D1 配额日超限导致采集端 500 风暴 + 全天数据丢失」，遥测场景取数据不丢。
-  const app = await env.DB.prepare('select enabled, sample_rate, replay_sample_rate, collect_key_hash, rules_json, team_id from applications where app_id=?').bind(appId).first().catch(err => {
-    console.error('[collect] applications lookup failed (fail-open):', err?.message || err)
-    return null
-  })
+  const app = await cachedAppConfig(env, appId)
   if (app?.collect_key_hash && await sha256(request.headers.get('x-app-key') || '') !== app.collect_key_hash) return new Response('bad app key', { status: 401 })
   // 逐事件确认：同步查重，响应明确 duplicated；rejected = 输入与接受差
   let duplicated = 0
