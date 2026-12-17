@@ -3,11 +3,11 @@ name: Release Flutter SDK to pub.dev
 on:
   push:
     tags:
-      - 'v*.*.*'
-  workflow_dispatch:
+      - 'flutter-v[0-9]+.[0-9]+.[0-9]+'
 
 permissions:
   contents: read
+  id-token: write
 
 jobs:
   publish-pub-dev:
@@ -30,42 +30,15 @@ jobs:
         run: |
           version="$(grep '^version:' pubspec.yaml | awk '{print $2}')"
           echo "sdk_version=$version" >> "$GITHUB_OUTPUT"
-          echo "Checking version $version on pub.dev..."
-          code="$(curl -s -o /dev/null -w '%{http_code}' "https://pub.dev/api/packages/web_collection_sdk" || true)"
+          code="$(curl -s -o /dev/null -w '%{http_code}' "https://pub.dev/api/packages/web_collection_sdk/$version" || true)"
           if [ "$code" = "200" ]; then
-            if curl -s "https://pub.dev/api/packages/web_collection_sdk" | grep -q "\"version\":\"$version\""; then
-              echo "skip=true" >> "$GITHUB_OUTPUT"
-              echo "::warning::Version $version already published on pub.dev — skipping."
-            else
-              echo "skip=false" >> "$GITHUB_OUTPUT"
-            fi
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "::warning::Version $version already published on pub.dev - skipping."
           else
             echo "skip=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Setup Pub Credentials
+      - name: Publish to pub.dev (OIDC)
         if: steps.pubcheck.outputs.skip != 'true'
-        env:
-          PUB_DEV_TOKEN: ${{ secrets.PUB_DEV_TOKEN }}
-        shell: bash
-        run: |
-          if [ -n "$PUB_DEV_TOKEN" ]; then
-            mkdir -p ~/.config/dart
-            echo "$PUB_DEV_TOKEN" > ~/.config/dart/pub-credentials.json
-          else
-            echo "::warning::PUB_DEV_TOKEN is empty"
-          fi
-
-      - name: Publish to pub.dev
-        if: steps.pubcheck.outputs.skip != 'true'
-        env:
-          PUB_DEV_TOKEN: ${{ secrets.PUB_DEV_TOKEN }}
         working-directory: packages/sdk-flutter
-        shell: bash
-        run: |
-          if [ -n "$PUB_DEV_TOKEN" ]; then
-            flutter pub publish --force
-          else
-            echo "::warning::PUB_DEV_TOKEN is empty, skipping publish"
-          fi
-
+        run: flutter pub publish --force
