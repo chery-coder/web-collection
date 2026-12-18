@@ -107,9 +107,53 @@ app.use((req, res, next) => {
 })
 
 // 健康检查，给部署平台和监控系统使用。
+const amplifyMode = process.env.AMPLIFY_MODE === '1'
+const dbConfigured = Boolean(process.env.DATABASE_URL || process.env.PG_URL || process.env.PGHOST)
+let dbState = amplifyMode ? 'initializing' : 'ready'
+let dbLastError = ''
+let dbInitPromise = null
+
+async function ensureServerInitialized() {
+  if (dbState === 'ready') return true
+  if (dbInitPromise) return dbInitPromise
+  dbInitPromise = (async () => {
+    try {
+      await initDatabase()
+      assertAccountsConfiguration()
+      await ensureBuiltinAdmin()
+      dbState = 'ready'
+      dbLastError = ''
+      return true
+    } catch (err) {
+      dbState = 'error'
+      dbLastError = err?.message || String(err)
+      console.error('[api] database init failed:', dbLastError)
+      return false
+    } finally {
+      dbInitPromise = null
+    }
+  })()
+  return dbInitPromise
+}
+
 app.get('/health', (req, res) => {
-  res.json({ ok: true })
+  if (!amplifyMode) return res.json({ ok: true })
+  res.json({ ok: true, mode: 'amplify', db: dbState, dbConfigured, ...(dbLastError ? { dbError: dbLastError } : {}) })
 })
+
+if (amplifyMode) {
+  app.use(['/api', '/mcp', '/sdk-config', '/brand.js'], async (req, res, next) => {
+    if (req.path === '/capabilities') return next()
+    const ready = await ensureServerInitialized()
+    if (!ready) {
+      return res.status(503).json({
+        error: dbConfigured ? 'database initializing or unreachable' : 'DATABASE_URL is not configured yet',
+        detail: dbLastError || undefined
+      })
+    }
+    next()
+  })
+}
 // MCP 只读秘钥管理（团队 owner/管理员；账号体系关闭时只接受 ADMIN_API_KEY）
 app.post('/api/mcp-keys', async (req, res, next) => {
   try { res.status(201).json(await createMcpKey(req, req.auth, req.body || {})) }
@@ -938,22 +982,36 @@ app.use((err, req, res, next) => {
     .send(status >= 500 ? 'server error' : JSON.stringify({ error: err?.message || 'request failed' }))
 })
 
-await initDatabase()
-assertAccountsConfiguration()
-await ensureBuiltinAdmin()
-startSloScheduler()
-startSyntheticScheduler()
-app.listen(port, host, () => {
-  console.log(`Web Collection listening on http://${host}:${port}`)
-})
-const cleanupTimer = setInterval(() => {
-  cleanupExpiredData().catch(error => console.error('data cleanup failed', error))
-  // ① 基线日表 EOD 回填（幂等，无缺口时零成本；详见 governance.js rollupMetricDailyStats）
-  rollupMetricDailyStats().catch(error => console.error('metric daily rollup failed', error))
-}, Number(process.env.CLEANUP_INTERVAL_MS || 3600000))
-cleanupTimer.unref()
-const alertRetryTimer = setInterval(() => retryPendingDeliveries().catch(error => console.error('alert retry failed', error)), 60000)
-alertRetryTimer.unref()
+const disableSchedulers = process.env.DISABLE_BACKGROUND_SCHEDULERS === '1'
+if (amplifyMode) {
+  app.listen(port, host, () => {
+    console.log(`Web Collection (Amplify Compute) listening on http://${host}:${port}`)
+  })
+  if (dbConfigured) {
+    ensureServerInitialized().catch(() => {})
+  }
+} else {
+  await initDatabase()
+  assertAccountsConfiguration()
+  await ensureBuiltinAdmin()
+  if (!disableSchedulers) {
+    startSloScheduler()
+    startSyntheticScheduler()
+  }
+  app.listen(port, host, () => {
+    console.log(`Web Collection listening on http://${host}:${port}`)
+  })
+  if (!disableSchedulers) {
+    const cleanupTimer = setInterval(() => {
+      cleanupExpiredData().catch(error => console.error('data cleanup failed', error))
+      // ① 基线日表 EOD 回填（幂等，无缺口时零成本；详见 governance.js rollupMetricDailyStats）
+      rollupMetricDailyStats().catch(error => console.error('metric daily rollup failed', error))
+    }, Number(process.env.CLEANUP_INTERVAL_MS || 3600000))
+    cleanupTimer.unref()
+    const alertRetryTimer = setInterval(() => retryPendingDeliveries().catch(error => console.error('alert retry failed', error)), 60000)
+    alertRetryTimer.unref()
+  }
+}
 
 // 公开采集接口的 token 校验；未配置 publicToken 时默认放行。
 function checkPublicToken(req, res) {

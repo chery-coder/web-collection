@@ -35,3 +35,4 @@ apps/mcp/_tct.txt
 apps/mcp/_test.txt
 apps/mcp/.tmp-test/
 dist-wrangler-check/
+.amplify-hosting/

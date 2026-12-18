@@ -10,6 +10,7 @@
     "dev:web": "pnpm --filter @web-collection/web dev",
     "build": "pnpm --filter @web-collection/web build && pnpm --filter @web-collection/sdk build && node scripts/prepare-cloudflare.js && node scripts/pack-dist.js",
     "build:cloudflare": "pnpm --filter @web-collection/web build && pnpm --filter @web-collection/sdk build && node scripts/prepare-cloudflare.js",
+    "build:amplify": "pnpm --filter @web-collection/mcp build && pnpm --filter @web-collection/web build && pnpm --filter @web-collection/sdk build && node scripts/prepare-amplify.mjs",
     "sourcemaps:upload": "node scripts/upload-sourcemaps.js",
     "test:release-gate": "node scripts/release-gate.mjs",
     "start": "pnpm --filter @web-collection/api start",

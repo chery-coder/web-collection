@@ -924,16 +924,55 @@ export async function first(sql, params = []) {
 /** 创建 PostgreSQL 连接池，支持 DATABASE_URL / PG_URL 或分项环境变量配置 */
 function createDbClient() {
   const timeoutMs = positiveInt(process.env.PG_QUERY_TIMEOUT_MS, 5000, 1000, 60000)
+  const rawUrl =
+    process.env.DATABASE_URL ||
+    process.env.PG_URL ||
+    `postgresql://${encodeURIComponent(process.env.PGUSER || 'postgres')}:${encodeURIComponent(process.env.PGPASSWORD || '')}@${process.env.PGHOST || '127.0.0.1'}:${Number(process.env.PGPORT || 5432)}/${dbName}`
+  const isRemote = isRemotePostgresUrl(rawUrl)
+  const connectTimeoutMs = positiveInt(process.env.PG_CONNECT_TIMEOUT_MS, isRemote ? Math.max(timeoutMs, 15000) : timeoutMs, 1000, 60000)
+  const ssl = resolvePgSsl(rawUrl, isRemote)
+  const connectionString = ssl ? stripSslModeParam(rawUrl) : rawUrl
   return new Pool({
-    connectionString:
-      process.env.DATABASE_URL ||
-      process.env.PG_URL ||
-      `postgresql://${encodeURIComponent(process.env.PGUSER || 'postgres')}:${encodeURIComponent(process.env.PGPASSWORD || '')}@${process.env.PGHOST || '127.0.0.1'}:${Number(process.env.PGPORT || 5432)}/${dbName}`,
+    connectionString,
+    ...(ssl ? { ssl } : {}),
     max: positiveInt(process.env.PG_POOL_SIZE, 10, 1, 100),
-    connectionTimeoutMillis: timeoutMs,
+    connectionTimeoutMillis: connectTimeoutMs,
     query_timeout: timeoutMs,
     statement_timeout: timeoutMs
   })
+}
+
+function isRemotePostgresUrl(url) {
+  try {
+    const parsed = new URL(url)
+    const host = (parsed.hostname || '').toLowerCase()
+    return Boolean(host && host !== '127.0.0.1' && host !== 'localhost' && host !== '::1' && host !== 'postgres')
+  } catch {
+    return false
+  }
+}
+
+function resolvePgSsl(url, isRemote) {
+  const mode = String(process.env.PG_SSL || '').trim().toLowerCase()
+  if (mode === 'disable' || mode === 'false' || mode === '0') return undefined
+  if (mode === 'verify-full' || mode === 'verify-ca') return { rejectUnauthorized: true }
+  if (mode === 'require' || mode === 'no-verify' || mode === 'true' || mode === '1') {
+    return { rejectUnauthorized: false }
+  }
+  if (/[?&]sslmode=(require|prefer|no-verify)/i.test(url) || isRemote) {
+    return { rejectUnauthorized: false }
+  }
+  return undefined
+}
+
+function stripSslModeParam(url) {
+  try {
+    const parsed = new URL(url)
+    parsed.searchParams.delete('sslmode')
+    return parsed.toString()
+  } catch {
+    return url
+  }
 }
 
 function positiveInt(value, fallback, min, max) {

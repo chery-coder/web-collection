@@ -26,8 +26,8 @@ import { meteringRecordCollected, meteringRecordReplay } from './services/meteri
 
 /** 事件表最大保留行数，超过后自动裁剪旧数据 */
 const maxEvents = Number(process.env.MAX_EVENTS || 50000)
-/** Schema 初始化的 Promise，确保所有操作在表结构就绪后执行 */
-const initPromise = ensureSchema()
+/** Schema 初始化的懒加载 Promise，失败时自动重置以支持 Serverless PG 冷启动重试 */
+let initPromise = null
 
 export { fingerprint, percentile, scorePerf }
 
@@ -44,7 +44,7 @@ export function classifyIssue(previous, event) {
 }
 
 export async function recordEvents(inputs) {
-  await initPromise
+  await initDatabase()
   const events = []
   for (const input of inputs) {
     const event = await recordEvent(input)
@@ -69,7 +69,7 @@ export async function recordEvents(inputs) {
  * @returns {Promise<object>} 带 id 和 ts 的事件对象
  */
 export async function recordEvent(input) {
-  await initPromise
+  await initDatabase()
   const event = { id: randomUUID(), ts: Date.now(), appId: 'default', release: 'unknown', ...input }
   event.appId = String(event.appId || 'default').trim() || 'default'
   if (event.type === 'error' && event.props?.name) event.name = event.props.name
@@ -103,13 +103,13 @@ export async function recordEvent(input) {
  * @returns {Promise<Array>} 事件数组（已映射为前端格式）
  */
 export async function listEvents(limit = 100, filters = {}) {
-  await initPromise
+  await initDatabase()
   const rows = await listEventRows(limit, filters, Number(filters.offset || 0))
   return rows.map(mapEvent)
 }
 
 export async function listEventsPage(filters = {}) {
-  await initPromise
+  await initDatabase()
   const page = pageOf(filters).page
   const pageSize = pageOf(filters).pageSize
   const [rows, total] = await Promise.all([
@@ -125,7 +125,7 @@ export async function listEventsPage(filters = {}) {
  * @returns {Promise<object>} 汇总报表对象
  */
 export async function getSummary(filters = {}) {
-  await initPromise
+  await initDatabase()
   const [events, perfEvents, issuesById, replays, trend] = await Promise.all([
     listEvents(5000, filters),
     listEvents(maxEvents, { ...filters, type: 'perf' }),
@@ -144,7 +144,7 @@ export async function getSummary(filters = {}) {
  * @returns {Promise<object|null>} 更新后的 issue 对象
  */
 export async function resolveIssue(id, resolutionNotes, filters = {}) {
-  await initPromise
+  await initDatabase()
   const issue = await getIssueRow(id, filters)
   if (!issue) return null
   await resolveIssueRow(id, Date.now(), resolutionNotes, filters)
@@ -157,7 +157,7 @@ export async function resolveIssue(id, resolutionNotes, filters = {}) {
  * @returns {Promise<object>} 保存结果 { release, file }
  */
 export async function saveSourceMap({ appId = 'default', release = 'unknown', file = '', map }) {
-  await initPromise
+  await initDatabase()
   if (!map || typeof map !== 'object') throw new Error('bad sourcemap')
   const releaseName = safeName(release)
   const fileName = safeName(file || map.file || 'app.js')
@@ -173,18 +173,18 @@ export async function saveSourceMap({ appId = 'default', release = 'unknown', fi
  * @returns {Promise<Array>} 回放摘要数组
  */
 export async function listReplays(filters = {}) {
-  await initPromise
+  await initDatabase()
   const rows = await listReplaySessions(Number(filters.limit || 20), filters)
   return rows.map(mapReplay)
 }
 
 export async function listIssues(filters = {}) {
-  await initPromise
+  await initDatabase()
   return Object.values(await readIssues(filters))
 }
 
 export async function listIssuesPage(filters = {}) {
-  await initPromise
+  await initDatabase()
   const page = pageOf(filters).page
   const pageSize = pageOf(filters).pageSize
   const [rows, total] = await Promise.all([
@@ -195,7 +195,7 @@ export async function listIssuesPage(filters = {}) {
 }
 
 export async function listReplaysPage(filters = {}) {
-  await initPromise
+  await initDatabase()
   const page = pageOf(filters).page
   const pageSize = pageOf(filters).pageSize
   const [rows, total] = await Promise.all([
@@ -213,13 +213,19 @@ export async function listReplaysPage(filters = {}) {
  * @returns {Promise<{events: Array, truncated: boolean, originalSpanMs: number, spanMs: number}>}
  */
 export async function getReplay(sessionId, filters = {}) {
-  await initPromise
+  await initDatabase()
   const rows = await listReplayEventRows(safeName(sessionId), 100000, filters)
   return truncateReplaySpan(reassembleReplayEvents(rows, 100000))
 }
 
-/** 确保数据库 Schema 已初始化（供外部调用） */
+/** 确保数据库 Schema 已初始化（懒加载 + 失败可重试，供外部调用） */
 export async function initDatabase() {
+  if (!initPromise) {
+    initPromise = ensureSchema().catch(err => {
+      initPromise = null
+      throw err
+    })
+  }
   await initPromise
 }
 
