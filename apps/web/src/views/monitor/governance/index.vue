@@ -2,7 +2,7 @@
 import { onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { deleteApplication, deleteRelease, loadGovernance, loadReleases, normalizePageResponse, pageLoading, rotateCollectKey, saveApplication, saveRelease, toList, listMcpKeys, createMcpKey, revokeMcpKey } from '../../../dashboard.js'
+import { deleteApplication, deleteRelease, loadGovernance, loadReleases, normalizePageResponse, pageLoading, rotateCollectKey, saveApplication, saveRelease, toList, listMcpKeys, createMcpKey, revokeMcpKey, updateMcpKeyApps } from '../../../dashboard.js'
 // PRD 04 · 远程采集配置（采集治理内嵌 Tab）
 import RemoteConfigPanel from '../../../components/prd/RemoteConfigPanel.vue'
 import OverflowTip from '../../../components/OverflowTip.vue'
@@ -126,6 +126,8 @@ const mcpKeysError = ref('')
 const mcpDialog = ref(false)
 const mcpForm = reactive({ name: '', appIds: [], expiresInDays: 90 })
 const newMcpKey = ref('')
+const mcpEditDialog = ref(false)
+const mcpEditForm = reactive({ id: '', name: '', appIds: [] })
 async function loadMcpKeys() {
   mcpKeysLoading.value = true
   mcpKeysError.value = ''
@@ -159,6 +161,19 @@ async function submitMcpKey() {
   } catch (error) {
     ElMessage.error(error.message || 'MCP 秘钥生成失败')
   }
+}
+function openMcpEdit(row) {
+  Object.assign(mcpEditForm, { id: row.id, name: row.name, appIds: [...(row.appIds || [])] })
+  mcpEditDialog.value = true
+}
+async function submitMcpEdit() {
+  if (!mcpEditForm.appIds.length) return ElMessage.warning('至少勾选一个应用')
+  try {
+    await updateMcpKeyApps(mcpEditForm.id, [...mcpEditForm.appIds])
+    ElMessage.success('绑定应用已更新，秘钥不变')
+    mcpEditDialog.value = false
+    await loadMcpKeys()
+  } catch (error) { ElMessage.error(error.message || '更新失败') }
 }
 async function removeMcpKey(row) {
   const confirmed = await ElMessageBox.confirm(
@@ -311,7 +326,7 @@ onMounted(async () => {
             <el-table-column label="状态" width="88" class-name="no-ellipsis"><template #default="{ row }"><el-tag :type="mcpKeyStatus(row).type">{{ mcpKeyStatus(row).label }}</el-tag></template></el-table-column>
             <el-table-column label="到期时间" width="180" class-name="time-cell"><template #default="{ row }">{{ formatDate(row.expiresAt) }}</template></el-table-column>
             <el-table-column label="最近使用" width="180" class-name="time-cell"><template #default="{ row }">{{ row.lastUsedAt ? formatDate(row.lastUsedAt) : '从未使用' }}</template></el-table-column>
-            <el-table-column label="操作" class-name="action-cell" width="90" fixed="right"><template #default="{ row }"><el-button link type="danger" :disabled="!!row.revokedAt" @click="removeMcpKey(row)">吊销</el-button></template></el-table-column>
+            <el-table-column label="操作" class-name="action-cell" width="150" fixed="right"><template #default="{ row }"><el-button link type="primary" :disabled="!!row.revokedAt" @click="openMcpEdit(row)">编辑绑定</el-button><el-button link type="danger" :disabled="!!row.revokedAt" @click="removeMcpKey(row)">吊销</el-button></template></el-table-column>
           </el-table>
         </el-card>
       </el-tab-pane>
@@ -338,6 +353,13 @@ onMounted(async () => {
     </el-dialog>
     <el-dialog v-model="collectKeyDialog" title="新采集密钥" width="min(620px, 94vw)"><el-alert type="warning" title="该密钥仅显示一次，请立即复制到 SDK collectKey 配置。" :closable="false" /><el-input :model-value="newCollectKey" readonly style="margin-top:12px" /></el-dialog>
 
+    <el-dialog v-model="mcpEditDialog" :title="`编辑绑定应用 · ${mcpEditForm.name}`" width="min(620px, 94vw)">
+      <el-alert type="info" :closable="false" show-icon title="秘钥本身不变，保存后立即生效；取消勾选的应用将无法再用该秘钥查询。" style="margin-bottom:12px" />
+      <el-checkbox-group v-model="mcpEditForm.appIds">
+        <el-checkbox v-for="app in applicationOptions" :key="app.app_id" :value="app.app_id">{{ app.name }}（{{ app.app_id }}）</el-checkbox>
+      </el-checkbox-group>
+      <template #footer><el-button @click="mcpEditDialog=false">取消</el-button><el-button type="primary" @click="submitMcpEdit">保存</el-button></template>
+    </el-dialog>
     <el-dialog v-model="mcpDialog" width="min(720px, 94vw)">
       <template #header>
         <div class="mcp-dialog-title">生成 MCP 只读秘钥<el-tooltip content="秘钥绑定勾选的应用，只读、可过期、可吊销；明文仅生成时显示一次。" placement="top"><el-icon class="help-icon"><QuestionFilled /></el-icon></el-tooltip></div>

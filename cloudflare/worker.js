@@ -1269,6 +1269,7 @@ async function adminApiInner(request, env, url, authOverride = null) {
   if (path === '/api/mcp-keys' && request.method === 'POST') return mcpKeyCreate(request, env, auth)
   if (path === '/api/mcp-keys' && request.method === 'GET') return mcpKeyList(request, env, auth)
   if (/^\/api\/mcp-keys\/[^/]+$/.test(path) && request.method === 'DELETE') return mcpKeyRevoke(request, env, auth, decodeURIComponent(path.split('/').at(-1)))
+  if (/^\/api\/mcp-keys\/[^/]+$/.test(path) && request.method === 'PATCH') return mcpKeyUpdateApps(request, env, auth, decodeURIComponent(path.split('/').at(-1)))
   if (path === '/api/capabilities') return json(buildCapabilities(WORKER_CAPABILITIES, { accounts: accountsEnabled(env), slo: sloEnabledW(env), synthetic: env.SYNTHETIC_ENABLED === '1', dsr: env.DSR_ENABLED === '1', experiments: env.EXPERIMENTS_ENABLED === '1', metering: env.METERING_ENABLED === '1', whiteLabel: env.WHITE_LABEL_ENABLED === '1' }))
   // ==================== D3 · 用量计量（PRD 15；METERING_ENABLED 门禁） ====================
   // BUG-011 修复：此前 /api/metering/* 落到 404，而 PRD 15 §验收承诺能力未开启时统一 503+文案。
@@ -2517,6 +2518,32 @@ async function mcpKeyCreate(request, env, auth) {
   })
   // 明文只返回一次
   return json({ id, name: input.name, teamId, appIds: input.appIds, createdAt: now, expiresAt, key: plain }, 201)
+}
+
+async function mcpKeyUpdateApps(request, env, auth, id) {
+  const actor = mcpKeyActor(request, env, auth)
+  if (actor instanceof Response) return actor
+  let body; try { body = await request.json() } catch { return json({ error: '请求体不是合法 JSON' }, 400) }
+  const appIds = [...new Set((Array.isArray(body.appIds) ? body.appIds : []).map(x => String(x).trim()).filter(Boolean))]
+  if (!appIds.length) return json({ error: '至少绑定一个应用' }, 400)
+  const key = await q1(env, 'select * from mcp_keys where id=?', [id]).catch(() => null)
+  if (!key) return json({ error: '秘钥不存在' }, 404)
+  if (key.revoked_at) return json({ error: '秘钥已吊销，不能修改绑定' }, 400)
+  if (actor.teamId && key.team_id && key.team_id !== actor.teamId) return json({ error: '不能修改其他团队的秘钥' }, 403)
+  const apps = await qm(env, `select app_id,team_id from applications where app_id in (${appIds.map(() => '?').join(',')})`, appIds)
+  if (apps.length !== appIds.length) {
+    const found = new Set(apps.map(a => a.app_id))
+    return json({ error: `应用不存在：${appIds.filter(x => !found.has(x)).join(', ')}` }, 400)
+  }
+  const teamId = actor.teamId || key.team_id
+  if (teamId) {
+    if (apps.some(a => a.team_id && a.team_id !== teamId)) return json({ error: '不能绑定其他团队的应用' }, 403)
+    const unclaimed = apps.filter(a => !a.team_id).map(a => a.app_id)
+    if (unclaimed.length) await env.DB.prepare(`update applications set team_id=?,updated_at=? where team_id is null and app_id in (${unclaimed.map(() => '?').join(',')})`).bind(teamId, Date.now(), ...unclaimed).run()
+  }
+  await env.DB.prepare('update mcp_keys set app_ids_json=?,team_id=coalesce(team_id,?) where id=?').bind(JSON.stringify(appIds), teamId, id).run()
+  await writeTeamAuditW(env, { teamId, actorUserId: actor.actorUserId, actorEmail: actor.actorEmail, action: 'mcp_key_update_apps', targetType: 'mcp_key', targetId: id, detail: { appIds }, ip: request.headers.get('cf-connecting-ip') || '', userAgent: request.headers.get('user-agent') || '' })
+  return json({ id, appIds })
 }
 
 async function mcpKeyList(request, env, auth) {

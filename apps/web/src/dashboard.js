@@ -370,6 +370,9 @@ export async function createMcpKey(payload) {
   })
 }
 export async function revokeMcpKey(id) { return api(`/api/mcp-keys/${encodeURIComponent(id)}`, { method: 'DELETE' }) }
+export async function updateMcpKeyApps(id, appIds) {
+  return api(`/api/mcp-keys/${encodeURIComponent(id)}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ appIds }) })
+}
 
 export async function loadReleases(appId, page = 1, pageSize = 10) {
   return api(`/api/applications/${encodeURIComponent(appId)}/releases?page=${page}&pageSize=${pageSize}`)
