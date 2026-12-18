@@ -221,9 +221,16 @@ const aiSummary = computed(() => {
 })
 
 function formatTime(ts) {
-  if (!ts) return '-'
   const date = new Date(Number(ts))
-  return Number.isNaN(date.getTime()) ? '-' : date.toLocaleTimeString('zh-CN', { hour12: false })
+  if (Number.isNaN(date.getTime())) return '-'
+  const pad = n => String(n).padStart(2, '0')
+  const hm = `${pad(date.getHours())}:${pad(date.getMinutes())}`
+  const now = new Date()
+  const dayDiff = Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()) - new Date(date.getFullYear(), date.getMonth(), date.getDate())) / 86400000)
+  if (dayDiff === 0) return `${hm}:${pad(date.getSeconds())}`
+  if (dayDiff === 1) return `昨天 ${hm}`
+  if (date.getFullYear() === now.getFullYear()) return `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${hm}`
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${hm}`
 }
 function formatDuration(ms) {
   const total = Math.max(0, Math.round(Number(ms) / 1000))
