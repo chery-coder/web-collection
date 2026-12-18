@@ -1462,12 +1462,14 @@ async function pagedEvents(env, url, forcedType) {
   // P0（2026-10-15 D1 读配额打满）：缝合计划不可用时，禁止对任意窗口执行无界
   // `count(*) from events`（实测 90 天窗单次 12 万行读、42 次打满 500 万/日配额）。
   // 窗口 ≤7 天走精确 COUNT（有界）；更大窗口改读小时预聚合估计值并标记 totalEstimated。
-  const countPlan = await hourlyStitchPlan(env, url, { extraKeys: ['type', 'page', 'pageSize', '_t'], checkBrowser: false })
+  // 精确筛选（eventId/sessionId 等）小时预聚合无法表达，必须走带完整 where 的精确计数
+  const precise = ['eventId','sessionId','traceId','userId','keyword','name','path'].some(k => url.searchParams.get(k))
+  const countPlan = precise ? null : await hourlyStitchPlan(env, url, { extraKeys: ['type', 'page', 'pageSize', '_t'], checkBrowser: false })
   const types = String(forcedType || url.searchParams.get('type') || '').split(',').filter(Boolean)
   let totalEstimated = false
   const countPromise = (async () => {
     if (countPlan) return stitchedEventCount(env, countPlan, types)
-    if (queryWindowMs(url) <= 7 * 86400000) {
+    if (precise || queryWindowMs(url) <= 7 * 86400000) {
       const r = await env.DB.prepare(`select count(*) count from events ${where}`).bind(...values).first()
       return Number(r?.count || 0)
     }
