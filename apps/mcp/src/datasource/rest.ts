@@ -9,6 +9,7 @@ const QUERY_MAP: Array<[keyof ListParams, string]> = [
   ['name', 'name'],
   ['userId', 'userId'],
   ['sessionId', 'sessionId'],
+  ['eventId', 'eventId'],
   ['traceId', 'traceId'],
   ['path', 'path'],
   ['keyword', 'keyword'],

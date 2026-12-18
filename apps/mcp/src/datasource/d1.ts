@@ -39,6 +39,7 @@ function eventFilters(p: ListParams, forcedType?: string, fixed: string[] = [], 
   if (p.name) { parts.push('name=?'); values.push(p.name) }
   if (p.userId) { parts.push('user_id=?'); values.push(p.userId) }
   if (p.sessionId) { parts.push('session_id=?'); values.push(p.sessionId) }
+  if ((p as any).eventId) { parts.push('event_id=?'); values.push((p as any).eventId) }
   if (p.traceId) { parts.push('trace_id like ?'); values.push(`%${p.traceId}%`) }
   if (p.path) { parts.push('(path like ? or url like ?)'); values.push(`%${p.path}%`, `%${p.path}%`) }
   if (p.keyword) { parts.push('(name like ? or message like ? or props_json like ? or trace_id like ?)'); values.push(...Array(4).fill(`%${p.keyword}%`)) }
@@ -67,6 +68,7 @@ function replayFilters(p: ListParams, appId?: string): FilterResult {
   if (p.release) { parts.push('release_name=?'); values.push(p.release) }
   if (p.userId) { parts.push('user_id=?'); values.push(p.userId) }
   if (p.sessionId) { parts.push('session_id=?'); values.push(p.sessionId) }
+  if ((p as any).eventId) { parts.push('event_id=?'); values.push((p as any).eventId) }
   if (p.userName) { parts.push('user_name like ?'); values.push(`%${p.userName}%`) }
   if (p.userPhone) { parts.push('user_phone like ?'); values.push(`%${p.userPhone}%`) }
   if (p.path) { parts.push('url like ?'); values.push(`%${p.path}%`) }

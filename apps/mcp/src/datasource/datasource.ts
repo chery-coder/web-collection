@@ -5,6 +5,7 @@ export interface ListParams {
   name?: string
   userId?: string
   sessionId?: string
+  eventId?: string
   traceId?: string
   path?: string
   keyword?: string
