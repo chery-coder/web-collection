@@ -16,6 +16,7 @@
     "test": "node --test --test-concurrency=1 ../../test/*.test.js"
   },
   "dependencies": {
+    "@aws-amplifygen3/db-js": "1.0.0",
     "dotenv": "^17.4.2",
     "express": "^5.2.1",
     "pg": "^8.16.3",

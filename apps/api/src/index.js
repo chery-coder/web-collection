@@ -11,6 +11,7 @@ import { createReadStream, existsSync, statSync } from 'node:fs'
 import { dirname, extname, isAbsolute, join, normalize } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { getReplay, getSummary, initDatabase, listEvents, listEventsPage, listIssues, listIssuesPage, listReplays, listReplaysPage, recordEvents, resolveIssue, saveSourceMap } from './store.js'
+import { isAmplifyDbConfigured, isDatabaseConfigured } from './db.js'
 import { authorizeCollect, authorizeCollectKeyAny, cleanupExpiredData, deleteApplication, deleteRelease, getSettings, listAlerts, listApplications, listReleases, rollupMetricDailyStats, rotateCollectKey, saveApplication, saveRelease, saveSettings, updateAlertStatus } from './governance.js'
 import { consumeAlertDelivery, deleteAlertChannel, listAlertChannels, listAlertDeliveries, retryAlertDelivery, retryPendingDeliveries, saveAlertChannel, testAlertChannel } from './alerting.js'
 import { deleteDashboard, deleteFunnel, deleteInsight, getApiHealth, getClickPaths, getDistributedTrace, getHeatmap, getLive, getPaths, getReleaseComparison, getReleaseDetailComparison, getSessionEvents, getSessions, getTrace, getTraceTopology, listDashboards, listEventProperties, listFunnelEventNames, listFunnels, listInsights, listLogs, listTraces, queryEventInsight, queryPaths, recordSpans, runFunnel, saveDashboard, saveFunnel, saveInsight, getSharedDashboard, shareDashboard, unshareDashboard, SPANS_HARD_LIMIT } from './services/analytics-service.js'
@@ -107,8 +108,9 @@ app.use((req, res, next) => {
 })
 
 // 健康检查，给部署平台和监控系统使用。
-const amplifyMode = process.env.AMPLIFY_MODE === '1'
-const dbConfigured = Boolean(process.env.DATABASE_URL || process.env.PG_URL || process.env.PGHOST)
+const amplifyMode = process.env.AMPLIFY_MODE === '1' || Boolean(process.env.AWS_LAMBDA_HTTP_ENDPOINT) || Boolean(process.env.AMPLIFY_BACKEND_BRANCH_ARN)
+if (amplifyMode) app.set('trust proxy', 4)
+const dbConfigured = isDatabaseConfigured()
 let dbState = amplifyMode ? 'initializing' : 'ready'
 let dbLastError = ''
 let dbInitPromise = null
@@ -138,7 +140,14 @@ async function ensureServerInitialized() {
 
 app.get('/health', (req, res) => {
   if (!amplifyMode) return res.json({ ok: true })
-  res.json({ ok: true, mode: 'amplify', db: dbState, dbConfigured, ...(dbLastError ? { dbError: dbLastError } : {}) })
+  res.json({
+    ok: true,
+    mode: 'amplify',
+    db: dbState,
+    dbConfigured,
+    dbBackend: isAmplifyDbConfigured() ? 'amplify-postgres' : (dbConfigured ? 'custom-postgres' : 'unconfigured'),
+    ...(dbLastError ? { dbError: dbLastError } : {})
+  })
 })
 
 if (amplifyMode) {
@@ -147,7 +156,7 @@ if (amplifyMode) {
     const ready = await ensureServerInitialized()
     if (!ready) {
       return res.status(503).json({
-        error: dbConfigured ? 'database initializing or unreachable' : 'DATABASE_URL is not configured yet',
+        error: dbConfigured ? 'database initializing or unreachable' : 'PostgreSQL is not configured yet (enable Amplify database or set DATABASE_URL)',
         detail: dbLastError || undefined
       })
     }

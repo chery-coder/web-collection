@@ -1,0 +1,8 @@
+{
+  "name": "web-collection",
+  "deploy": {
+    "install": "COREPACK_ENABLE_DOWNLOAD_PROMPT=0 pnpm install --frozen-lockfile --filter . --filter @web-collection/web --filter @web-collection/sdk --filter @web-collection/mcp --filter @web-collection/api",
+    "build": "pnpm run build:amplify",
+    "output_directory": ".amplify"
+  }
+}

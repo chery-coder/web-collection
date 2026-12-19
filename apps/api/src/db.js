@@ -15,8 +15,40 @@ import { Pool } from 'pg'
 
 const dbName = process.env.DB_NAME || process.env.PGDATABASE || 'web_collection'
 
-/** PostgreSQL 连接池实例 */
-export const pool = createDbClient()
+/** 是否已注入 AWS Amplify Gen 3 托管 PostgreSQL 连接上下文 */
+export function isAmplifyDbConfigured() {
+  return Boolean(
+    (process.env.AMPLIFY_BACKEND_BRANCH_ARN && process.env.AMPLIFY_DATABASE_HOST) ||
+    process.env.AMPLIFY_BACKEND_URL
+  )
+}
+
+/** 是否已配置任意 PostgreSQL 数据源（显式 URL/PGHOST 或 Amplify Gen 3 内置数据库） */
+export function isDatabaseConfigured() {
+  return Boolean(process.env.DATABASE_URL || process.env.PG_URL || process.env.PGHOST || isAmplifyDbConfigured())
+}
+
+let poolInstance = null
+let poolInitPromise = null
+
+/** 延迟初始化连接池：显式 DATABASE_URL/PG_URL/PGHOST 优先，否则自动走 Amplify Gen 3 短时令牌连接器 */
+async function getPool() {
+  if (poolInstance) return poolInstance
+  if (poolInitPromise) return poolInitPromise
+  poolInitPromise = (async () => {
+    const hasExplicitPg = Boolean(process.env.DATABASE_URL || process.env.PG_URL || process.env.PGHOST)
+    const created = (!hasExplicitPg && isAmplifyDbConfigured())
+      ? await createAmplifyDbClient()
+      : createDbClient()
+    created.on('error', err => console.error('[db] idle client error:', err?.message || err))
+    poolInstance = created
+    return created
+  })().catch(err => {
+    poolInitPromise = null
+    throw err
+  })
+  return poolInitPromise
+}
 
 /**
  * 确保数据库表结构已创建（幂等操作）。
@@ -423,9 +455,22 @@ export async function ensureSchema() {
     created_at bigint not null
   )`)
 
-  // RAG 原文 + 向量（pgvector 可用时含 embedding 列；不可用则降级为关键词检索的表）
-  const vectorExt = await first(`select name from pg_available_extensions where name = 'vector'`)
-  const hasVector = Boolean(vectorExt && vectorExt.name)
+  // RAG 原文 + 向量（pgvector 已启用或可启用时含 embedding 列；否则降级为关键词检索表）
+  let hasVector = false
+  const installedVector = await first(`select extname from pg_extension where extname = 'vector'`)
+  if (installedVector && installedVector.extname) {
+    hasVector = true
+  } else {
+    const vectorExt = await first(`select name from pg_available_extensions where name = 'vector'`)
+    if (vectorExt && vectorExt.name) {
+      try {
+        await run(`create extension if not exists vector`)
+        hasVector = true
+      } catch {
+        hasVector = false
+      }
+    }
+  }
   await run(`create table if not exists ai_kb_chunks (
     id varchar(128) primary key,
     source_type varchar(16),
@@ -886,7 +931,8 @@ export async function ensureSchema() {
  * @returns {Promise<import('pg').QueryResult>}
  */
 export async function run(sql, params = []) {
-  return pool.query(toPgSql(sql), params)
+  const activePool = await getPool()
+  return activePool.query(toPgSql(sql), params)
 }
 
 /**
@@ -896,7 +942,8 @@ export async function run(sql, params = []) {
  * @returns {Promise<Array>}
  */
 export async function all(sql, params = []) {
-  const { rows } = await pool.query(toPgSql(sql), params)
+  const activePool = await getPool()
+  const { rows } = await activePool.query(toPgSql(sql), params)
   return rows
 }
 
@@ -919,6 +966,20 @@ export async function scalar(sql, params = []) {
 export async function first(sql, params = []) {
   const rows = await all(sql, params)
   return rows[0] ?? null
+}
+
+/** 使用 AWS Amplify Gen 3 官方数据库短时令牌连接器创建 PostgreSQL 连接池 */
+async function createAmplifyDbClient() {
+  const timeoutMs = positiveInt(process.env.PG_QUERY_TIMEOUT_MS, 5000, 1000, 60000)
+  const { createDatabaseConnector } = await import('@aws-amplifygen3/db-js')
+  const connector = createDatabaseConnector()
+  const pgConfig = await connector.pgConfig()
+  return new Pool({
+    ...pgConfig,
+    max: positiveInt(process.env.PG_POOL_SIZE, pgConfig.max || 5, 1, 100),
+    query_timeout: timeoutMs,
+    statement_timeout: timeoutMs
+  })
 }
 
 /** 创建 PostgreSQL 连接池，支持 DATABASE_URL / PG_URL 或分项环境变量配置 */

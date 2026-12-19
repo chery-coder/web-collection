@@ -1,20 +1,20 @@
 /**
- * @file 构建 AWS Amplify Hosting (WEB_COMPUTE) 标准产物目录 `.amplify-hosting/`
- * 输出结构遵循 AWS Amplify Deployment Specification v1：
- * - `.amplify-hosting/deploy-manifest.json`
- * - `.amplify-hosting/static/`（前端 Vite 产物 + SDK 产物，走 CloudFront 边缘缓存）
- * - `.amplify-hosting/compute/default/`（自包含 Express 5 + PostgreSQL 服务端，监听 3000 端口）
+ * @file 构建 AWS Amplify Gen 3 标准产物目录 `.amplify/`
+ * 使用官方 `@aws-amplifygen3/adapter-nodejs` + `@aws-amplifygen3/deployment-manifest`：
+ * - `.amplify/deployment-manifest.json`（由官方 validator 校验）
+ * - `.amplify/static/`（前端 Vite 产物 + SDK 产物，走边缘静态分发，SPA 路由回退 `/index.html`）
+ * - `.amplify/compute/api/`（NodeJs-24.x Compute，运行 Express 5 + Amplify Gen 3 PostgreSQL）
  */
 
-import { execSync } from 'node:child_process'
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { contributeServer } from '@aws-amplifygen3/adapter-nodejs'
+import { validateHostingManifest } from '@aws-amplifygen3/deployment-manifest'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
-const outRoot = join(root, '.amplify-hosting')
+const outRoot = join(root, '.amplify')
 const staticDir = join(outRoot, 'static')
-const computeDir = join(outRoot, 'compute', 'default')
 
 const webDist = join(root, 'apps', 'web', 'dist')
 const sdkDist = join(root, 'packages', 'sdk', 'dist')
@@ -31,177 +31,44 @@ if (!existsSync(mcpDist)) {
 
 rmSync(outRoot, { recursive: true, force: true })
 mkdirSync(staticDir, { recursive: true })
-mkdirSync(computeDir, { recursive: true })
 
-// 1. 静态资源（CloudFront 边缘直接分发）
+// 1. 静态资源：前端 SPA + /sdk/* + 根路径兼容 SDK 入口
 cpSync(webDist, staticDir, { recursive: true })
 cpSync(sdkDist, join(staticDir, 'sdk'), { recursive: true })
+for (const file of ['web-collection-sdk.es.js', 'web-collection-sdk.iife.js', 'web-collection-sdk.platform.js', 'web-collection-sdk.platform.cjs']) {
+  const src = join(sdkDist, file)
+  if (existsSync(src)) cpSync(src, join(staticDir, file))
+}
 
-// 2. Compute 服务端代码与共享包（保留相对路径结构以匹配 apps/api/src 的 ../../../packages/* 引用）
-cpSync(join(root, 'apps', 'api', 'src'), join(computeDir, 'apps', 'api', 'src'), { recursive: true })
-cpSync(join(root, 'apps', 'api', 'package.json'), join(computeDir, 'apps', 'api', 'package.json'))
-cpSync(mcpDist, join(computeDir, 'apps', 'mcp', 'dist'), { recursive: true })
-cpSync(webDist, join(computeDir, 'apps', 'web', 'dist'), { recursive: true })
-cpSync(sdkDist, join(computeDir, 'packages', 'sdk', 'dist'), { recursive: true })
-
-const packagesRoot = join(root, 'packages')
-for (const entry of readdirSync(packagesRoot)) {
-  const full = join(packagesRoot, entry)
-  const st = statSync(full)
-  if (st.isFile() && /\.(m?js|cjs|json)$/.test(entry)) {
-    cpSync(full, join(computeDir, 'packages', entry))
-  } else if (st.isDirectory() && entry === 'ai') {
-    cpSync(full, join(computeDir, 'packages', 'ai'), {
-      recursive: true,
-      filter: src => !src.includes('node_modules')
-    })
+// 2. 通过官方 Amplify Gen 3 Node.js 适配器打包 Express 5 Compute（依赖追踪自工作区根）
+console.log('[prepare-amplify] Packaging Node.js compute with @aws-amplifygen3/adapter-nodejs...')
+const contribution = await contributeServer({
+  projectRoot: root,
+  outputDir: outRoot,
+  hasStaticOrigin: true,
+  servers: {
+    api: {
+      entrypoint: 'apps/api/src/index.js',
+      routes: ['/api', '/health', '/mcp', '/sdk-config', '/brand.js']
+    }
   }
-}
-
-// 3. 生成自包含生产 package.json 并安装纯生产依赖（无悬空 pnpm 软链）
-const rootPkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
-const apiPkg = JSON.parse(readFileSync(join(root, 'apps', 'api', 'package.json'), 'utf8'))
-const mcpPkg = JSON.parse(readFileSync(join(root, 'apps', 'mcp', 'package.json'), 'utf8'))
-const computeDeps = {
-  ...apiPkg.dependencies,
-  ...mcpPkg.dependencies,
-  '@upstash/qstash': rootPkg.dependencies?.['@upstash/qstash'] || '^2.8.4'
-}
-writeFileSync(
-  join(computeDir, 'package.json'),
-  JSON.stringify(
-    {
-      name: 'web-collection-amplify-compute',
-      version: rootPkg.version || '0.8.8',
-      private: true,
-      type: 'module',
-      dependencies: computeDeps
-    },
-    null,
-    2
-  ) + '\n'
-)
-
-// 4. Compute 入口：默认绑定 Amplify 规定的 3000 端口，开启 AMPLIFY_MODE 与无后台轮询模式
-writeFileSync(
-  join(computeDir, 'index.js'),
-  `import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
-
-const baseDir = dirname(fileURLToPath(import.meta.url))
-process.env.NODE_ENV = process.env.NODE_ENV || 'production'
-process.env.HOST = process.env.HOST || '0.0.0.0'
-process.env.PORT = process.env.PORT || '3000'
-process.env.AMPLIFY_MODE = process.env.AMPLIFY_MODE || '1'
-process.env.DISABLE_BACKGROUND_SCHEDULERS = process.env.DISABLE_BACKGROUND_SCHEDULERS || '1'
-process.env.WEB_DIST = process.env.WEB_DIST || join(baseDir, 'apps', 'web', 'dist')
-process.env.SDK_DIST = process.env.SDK_DIST || join(baseDir, 'packages', 'sdk', 'dist')
-
-await import('./apps/api/src/index.js')
-`
-)
-
-console.log('[prepare-amplify] Installing self-contained production dependencies...')
-execSync('npm install --omit=dev --no-audit --no-fund', {
-  cwd: computeDir,
-  stdio: 'inherit'
 })
 
-// 5. 写入 AWS Amplify Deployment Specification v1 清单
-const expressVersion = String(apiPkg.dependencies?.express || '5.2.1').replace(/^[^\d]*/, '')
+// 3. 组合并校验 Amplify Gen 3 deployment-manifest.json（Compute 路由优先，静态资源 + SPA 回退兜底）
 const manifest = {
   version: 1,
-  framework: {
-    name: 'express',
-    version: expressVersion
-  },
+  compute: contribution.compute,
   routes: [
+    ...contribution.routes,
     {
-      path: '/assets/*',
-      target: {
-        kind: 'Static',
-        cacheControl: 'public, max-age=31536000, immutable'
-      }
-    },
-    {
-      path: '/sdk/*',
-      target: {
-        kind: 'Static',
-        cacheControl: 'public, max-age=300'
-      },
-      fallback: {
-        kind: 'Compute',
-        src: 'default'
-      }
-    },
-    {
-      path: '/api/*',
-      target: {
-        kind: 'Compute',
-        src: 'default'
-      }
-    },
-    {
-      path: '/mcp',
-      target: {
-        kind: 'Compute',
-        src: 'default'
-      }
-    },
-    {
-      path: '/mcp/*',
-      target: {
-        kind: 'Compute',
-        src: 'default'
-      }
-    },
-    {
-      path: '/health',
-      target: {
-        kind: 'Compute',
-        src: 'default'
-      }
-    },
-    {
-      path: '/sdk-config',
-      target: {
-        kind: 'Compute',
-        src: 'default'
-      }
-    },
-    {
-      path: '/brand.js',
-      target: {
-        kind: 'Compute',
-        src: 'default'
-      }
-    },
-    {
-      path: '/*.*',
-      target: {
-        kind: 'Static',
-        cacheControl: 'public, max-age=60'
-      },
-      fallback: {
-        kind: 'Compute',
-        src: 'default'
-      }
-    },
-    {
-      path: '/*',
-      target: {
-        kind: 'Compute',
-        src: 'default'
-      }
+      source: '^/.*$',
+      target: { kind: 'static' },
+      fallback: { kind: 'rewrite', targetUri: '/index.html' }
     }
   ],
-  computeResources: [
-    {
-      name: 'default',
-      runtime: 'nodejs22.x',
-      entrypoint: 'index.js'
-    }
-  ]
+  staticAssets: 'static'
 }
-writeFileSync(join(outRoot, 'deploy-manifest.json'), JSON.stringify(manifest, null, 2) + '\n')
-console.log('[prepare-amplify] Bundle ready at .amplify-hosting/')
+
+validateHostingManifest(manifest)
+writeFileSync(join(outRoot, 'deployment-manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`, 'utf8')
+console.log('[prepare-amplify] Validated Amplify Gen 3 bundle ready at .amplify/')
